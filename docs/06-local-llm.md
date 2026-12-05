@@ -1,4 +1,4 @@
-# 5. Optional: use a local model
+# 6. Optional: use a local model
 
 > **Note:** We haven't tested this guide end to end yet. If a step doesn't work, please [open an issue](https://github.com/Code-Express-AI/trading-mcp-dotnet/issues).
 

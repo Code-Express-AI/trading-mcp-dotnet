@@ -116,17 +116,9 @@ Next, test the tools with MCP Inspector in [guide 2](docs/02-run-server-and-insp
 | 4 | [MCP tools in C#: the server's code, named tokens, and why I didn't use SQL MCP Server](https://youtu.be/K-cdgviUePM) | [Architecture](#architecture) |
 | 5 | [Securing the server: the request checks in code, what my review caught, and the lethal trifecta](https://youtu.be/YniPEo3axi0) | [Security design](#security-design) |
 
-The guides for [deploying to Azure with Entra ID](docs/04-azure-deployment.md) and [running with a local model](docs/05-local-llm.md) are already here. Videos for them may follow, depending on viewer demand.
+The guides for [deploying to Azure](docs/04-azure-deployment.md), [signing in with Entra ID](docs/05-entra-id.md) and [running with a local model](docs/06-local-llm.md) are already here. Videos for them may follow, depending on viewer demand.
 
 ## Architecture
-
-```mermaid
-flowchart LR
-    U([You]) --> H["Host<br/>(VS Code + Copilot)"]
-    H <-. "prompts and<br/>tool choices" .-> L["LLM<br/>(cloud or local)"]
-    H -- "MCP over HTTP<br/>+ bearer token" --> S["MCP server<br/>(.NET minimal API)<br/>auth, audit, rate limit"]
-    S -- "Dapper:<br/>EXECUTE only" --> D[("SQL Server<br/>stored procedures only<br/>DENY on tables · row-level security<br/>masking · ledger audit log")]
-```
 
 Many MCP database examples give the model a tool that runs any SQL it writes. I don't: the model can only call eight fixed tools, each backed by a stored procedure. The model decides which tool to call; the host makes the call and returns the result. The security doesn't rely on the model behaving: even if it's tricked into asking for something it shouldn't, the server and the database refuse. If it makes too many calls in quick succession, a rate limit stops it.
 
@@ -181,7 +173,8 @@ The detailed guides walk you through each step, explain why I built it that way,
 2. [Run the MCP server and test it with MCP Inspector](docs/02-run-server-and-inspector.md)
 3. [Connect Copilot or Claude Code, then ask questions](docs/03-copilot-or-claude-code.md)
 4. Optional: [Deploy the database and MCP server to Azure](docs/04-azure-deployment.md)
-5. Optional: [Use a local model](docs/05-local-llm.md)
+5. Optional: [Sign in with Microsoft Entra ID on Azure](docs/05-entra-id.md)
+6. Optional: [Use a local model](docs/06-local-llm.md)
 
 ## Tests
 
@@ -199,7 +192,7 @@ Each layer grants only what's needed, and holds even if the one above it fails.
 
 | Layer | Protection |
 |---|---|
-| Who can call | Named bearer tokens locally, [Microsoft Entra ID](docs/entra-setup.md) in production. Only the expected host names are accepted, which blocks DNS-rebinding attacks |
+| Who can call | Named bearer tokens locally, [Microsoft Entra ID](docs/05-entra-id.md) in production. Only the expected host names are accepted, which blocks DNS-rebinding attacks |
 | How often | A rate limit for each caller |
 | What they can ask | Eight fixed, read-only tools, with every argument checked |
 | What the database allows | `EXECUTE` on the stored procedures and nothing else: `DENY` on every table, fixed columns, row limits, no dynamic SQL |

@@ -148,4 +148,4 @@ claude mcp remove trading
 
 The server isn't tied to VS Code. Any MCP host that can connect to a remote (HTTP) server and send an `Authorization` header can use it, with the same URL, `http://localhost:5080/mcp`, and the same token. See your host's documentation for how to add a server.
 
-Next: optional [Azure deployment](04-azure-deployment.md) or [using a local model](05-local-llm.md).
+Next: optional [Azure deployment](04-azure-deployment.md) or [using a local model](06-local-llm.md).

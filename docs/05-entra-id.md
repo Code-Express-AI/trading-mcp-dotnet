@@ -1,6 +1,8 @@
-# Entra ID authentication for the MCP server
+# 5. Optional: Entra ID authentication for the MCP server
 
 This guide follows on from [guide 4](04-azure-deployment.md): the server runs on Azure App Service and the data is in Azure SQL. Here we replace the shared token with sign-in through **Microsoft Entra ID**, and finish with VS Code signing you in with your Microsoft account and Copilot answering from the Azure database. The portal changes from time to time, so if a label has moved, look for the nearest match.
+
+No Entra experience needed: a **tenant** is your organisation's directory of users and apps, and every Azure account comes with one.
 
 The server acts as an OAuth 2.0 **resource server**: it never issues tokens, it only checks tokens that Entra issues. You register the server with Entra as an API, say who may use it, then let a client (VS Code) get tokens for it.
 

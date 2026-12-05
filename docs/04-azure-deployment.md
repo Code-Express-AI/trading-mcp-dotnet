@@ -2,7 +2,7 @@
 
 This guide puts the trading demo on Azure: the database on **Azure SQL Database**, the MCP server on **Azure App Service**, and sign-in with **Microsoft Entra ID** instead of a shared token. At the end, VS Code signs you in with your Microsoft account and Copilot answers questions from the cloud copy.
 
-We go click by click, with a screenshot for each screen, because the Azure portal has a lot of options and most of them don't matter here. When a screen has settings we don't mention, leave them as they are.
+This guide assumes you know .NET but have never used Azure. You don't need much SQL: every command is given in full. We go click by click, with a screenshot for each screen, because the Azure portal has a lot of options and most of them don't matter here. When a screen has settings we don't mention, leave them as they are.
 
 Everything fits Azure's free tiers: the [Azure SQL Database free offer](https://learn.microsoft.com/azure/azure-sql/database/free-offer) and the App Service **Free (F1)** plan. The portal changes from time to time, so if a label has moved, look for the nearest match.
 
@@ -436,7 +436,7 @@ First we run the server with a static token, exactly as on your own machine. Tha
 
 ## 7. Switch to Entra ID sign-in
 
-Follow [Entra ID authentication for the MCP server](entra-setup.md). It registers the server with Entra, switches the web app to Entra mode, and ends with VS Code signing you in and Copilot answering from the Azure database.
+Follow [guide 5](05-entra-id.md). It registers the server with Entra, switches the web app to Entra mode, and ends with VS Code signing you in and Copilot answering from the Azure database.
 
 ## The first call after a quiet spell
 
@@ -460,7 +460,7 @@ When you've finished with the demo:
    ```
 
    Also run `az group list -o table` and look for empty groups named `DefaultResourceGroup-…`: see [Azure troubleshooting](azure-troubleshooting.md#empty-defaultresourcegroup-groups-appear).
-2. Delete the app registration, as described at the end of the [Entra guide](entra-setup.md#clean-up).
+2. Delete the app registration, as described at the end of the [Entra guide](05-entra-id.md#clean-up).
 3. Delete the `publish` folder and `publish.zip`, and sign out of the Azure CLI with `az logout`.
 
 ## Before you go to production
