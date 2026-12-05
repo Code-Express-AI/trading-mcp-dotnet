@@ -1,94 +1,309 @@
 # Entra ID authentication for the MCP server
 
-> **Note:** We haven't tested this guide end to end yet. If a step doesn't work, please [open an issue](https://github.com/Code-Express-AI/trading-mcp-dotnet/issues).
+This guide follows on from [guide 4](04-azure-deployment.md): the server runs on Azure App Service and the data is in Azure SQL. Here we replace the shared token with sign-in through **Microsoft Entra ID**, and finish with VS Code signing you in with your Microsoft account and Copilot answering from the Azure database. The portal changes from time to time, so if a label has moved, look for the nearest match.
 
-The server acts as an OAuth 2.0 **resource server**: it never issues tokens, it only validates tokens issued by
-Microsoft Entra ID. You register the server as an API, then register whatever calls it as a client.
+The server acts as an OAuth 2.0 **resource server**: it never issues tokens, it only checks tokens that Entra issues. You register the server with Entra as an API, say who may use it, then let a client (VS Code) get tokens for it.
 
 ```
-Client (user or service) --1. get token--> Entra ID
-Client --2. POST /mcp  Authorization: Bearer <JWT>--> MCP server
-MCP server --3. validates signature, issuer, audience, expiry, scope/role--> runs the tool
+Client (VS Code) --1. sign in, get token--> Entra ID
+Client --2. POST /mcp  Authorization: Bearer <token>--> MCP server
+MCP server --3. checks signature, issuer, audience, expiry, scope or role--> runs the tool
 ```
 
-The Entra admin centre is reorganised from time to time, so if a label below has moved, look for the nearest equivalent.
+Entra signs you in to the **MCP server**, not to the database. The server still connects to Azure SQL as `mcp_reader`, and passes your Entra object ID to the database with each call. Row-level security uses it to decide which clients you see.
 
-## 1. Register the API (the MCP server)
+The screens below are in the Azure portal. The Entra admin centre (entra.microsoft.com) has the same pages, if you prefer it.
 
-**Entra admin centre -> App registrations -> New registration**
+## 1. Register the API
 
-- Name: `Trading MCP Server`
-- Supported account types: **Single tenant**
-- No redirect URI needed
+1. In the portal's top search bar, type `app regis` and click **App registrations**.
 
-Note the **Application (client) ID** and **Directory (tenant) ID**.
+   ![Searching the portal for App registrations](images/azure/entra-01-search.png)
 
-**Expose an API**
-1. Set the Application ID URI to `api://<client-id>` (the default suggestion).
-2. Add a scope named `mcp.read` ("Read trading data"), consent by **Admins and users**, state **Enabled**.
+2. Click **+ New registration**, and fill in:
+   - **Name**: `Trading MCP Server`.
+   - **Supported account types**: **Single tenant only**.
+   - **Redirect URI**: leave it empty.
 
-**Token version.** In the app's **Manifest**, set `requestedAccessTokenVersion` to `2` (under the `api` section
-in the Microsoft Graph manifest format). Without this you get v1 tokens, whose issuer and audience
-format don't match what the server expects.
+   ![Register an application: Trading MCP Server, single tenant](images/azure/entra-02-register.png)
 
-**App roles** (for service-to-service callers, which have no signed-in user)
-1. Create an app role: display name `Mcp.Read.All`, value `Mcp.Read.All`, allowed member types **Applications**, enabled.
+3. Click **Register**. The app's **Overview** opens. Copy two values and keep them with your other names:
+   - **Application (client) ID**: we call it `<api-client-id>`.
+   - **Directory (tenant) ID**: we call it `<tenant-id>`.
 
-**Who can get a token.** Single tenant means anyone in your tenant, including B2B guests. Without this step, any of them can get a token with `mcp.read` and read every client.
-1. **Entra admin centre -> Enterprise applications -> Trading MCP Server -> Properties**: set **Assignment required** to **Yes** and save.
-2. **Users and groups -> Add user/group**: assign the people who need access. Assigning a group needs Entra ID P1 or P2. On the free tier, assign users one by one.
+   ![The new app registration's overview, with the client and tenant IDs](images/azure/entra-03-overview.png)
 
-## 2. Register a client
+## 2. Expose the mcp.read scope
 
-You need at least one client app that gets tokens for the API.
+A scope is a permission a signed-in user can give a client. The server only accepts user tokens that carry `mcp.read`.
 
-**A. Quick developer testing with Azure CLI (delegated, signed-in user)**
-In the API registration, **Expose an API -> Add a client application**, add Azure CLI's well-known client ID
-`04b07795-8ddb-461a-bbee-02f9e1bf7b46` and tick the `mcp.read` scope (this pre-authorises it). Then:
+1. In the left menu, click **Manage** → **Expose an API**.
+2. Next to **Application ID URI**, click **Add**, keep the suggested `api://<api-client-id>` and click **Save**.
 
-These commands work in PowerShell, macOS and Linux:
+   ![Expose an API, before adding a scope](images/azure/entra-04-expose-api.png)
+
+3. Click **+ Add a scope**, and fill in:
+   - **Scope name**: `mcp.read`.
+   - **Who can consent?**: **Admins only**. As the tenant's admin, you consent for everyone you assign in section 5, and nobody else can.
+   - **Admin consent display name**: `Read trading data`.
+   - **Admin consent description**: `Read the synthetic trading data through the MCP server`.
+   - **User consent display name** and **description**: the same again.
+   - **State**: **Enabled**.
+
+   ![Add a scope: mcp.read, Admins only](images/azure/entra-05-add-scope.png)
+
+4. Click **Add scope**. It appears under **Scopes defined by this API**.
+
+   ![The mcp.read scope, defined and enabled](images/azure/entra-06-scope-added.png)
+
+## 3. Add an app role for service callers
+
+Services that call the server without a signed-in user, such as a scheduled job, can't use a scope. They get an app role instead. VS Code doesn't need this, but the server accepts either, so we set it up now.
+
+1. In the left menu, click **App roles**, then **+ Create app role**, and fill in:
+   - **Display name**: `Mcp.Read.All`.
+   - **Allowed member types**: **Applications**.
+   - **Value**: `Mcp.Read.All`.
+   - **Description**: `Read trading data (service callers with no user)`.
+   - Tick **Do you want to enable this app role?**
+2. Click **Apply**.
+
+   ![App roles: Mcp.Read.All for applications](images/azure/entra-07-app-role.png)
+
+Don't use `Mcp.Read` as the value. Entra compares role and scope values without regard to case, so it clashes with the `mcp.read` scope and the portal refuses it with "It contains duplicate value".
+
+## 4. Ask for version 2 tokens
+
+1. In the left menu, click **Manifest**, and stay on the **Microsoft Graph App Manifest** tab. The banner saying you'll no longer be able to view or save the manifest on this page is about the other tab, the Azure AD Graph manifest, so you can ignore it.
+2. Find `"requestedAccessTokenVersion": null` in the `"api"` section (your browser's find, Ctrl+F or Cmd+F, helps). Change `null` to `2`.
+3. Click **Save**. A message confirms the update.
+
+   ![Manifest with requestedAccessTokenVersion set to 2](images/azure/entra-08-manifest.png)
+
+Without this, Entra issues version 1 tokens, whose issuer and audience don't match what the server checks, and every call fails with 401.
+
+If the portal no longer lets you edit the manifest, set `api.requestedAccessTokenVersion` to `2` another way, such as the Azure CLI (`az ad app update`) or Microsoft Graph.
+
+## 5. Decide who can sign in
+
+By default, anyone in your tenant, including guests, can get a token for the API. We turn that off and allow only the people we assign.
+
+1. Search the portal for `Enterprise applications` and open it. Click **Trading MCP Server**.
+
+   ![Enterprise applications, with Trading MCP Server](images/azure/entra-09-enterprise-apps.png)
+
+2. Click **Manage** → **Properties**. Set **Assignment required?** to **Yes**, leave **Visible to users?** at **No**, and click **Save**.
+
+   ![Properties: Assignment required set to Yes](images/azure/entra-10-assignment-required.png)
+
+3. Click **Users and groups**, then **+ Add user/group**.
+
+   ![Users and groups: no assignments yet](images/azure/entra-11-users-and-groups.png)
+
+4. Under **Users**, click **None Selected**. Tick your own account, then click **Select**.
+
+   ![Selecting a user to assign](images/azure/entra-12-select-user.png)
+
+5. Click **Assign**. On Entra's free tier you can't assign groups, so assign people one by one.
+
+   ![Add Assignment with one user selected](images/azure/entra-13-assign.png)
+
+6. Your account is listed, with the role **Default Access**.
+
+   ![Users and groups: one user assigned](images/azure/entra-14-assigned.png)
+
+## 6. Let VS Code sign in
+
+VS Code signs in to Entra with its own Microsoft client ID, `aebc6443-996d-45c2-90f0-388ff96faa56` (Microsoft documents it in [Configure an MCP server on App Service for VS Code](https://learn.microsoft.com/azure/app-service/configure-authentication-mcp-server-vscode)). Adding it as an authorized client lets it ask for `mcp.read` without a consent prompt.
+
+1. Open **App registrations** again. It opens on **Owned applications**, which may be empty even though you registered the app. Click **All applications**, then **Trading MCP Server**.
+
+   ![App registrations, All applications tab](images/azure/entra-15-all-applications.png)
+
+2. Click **Expose an API**, then **+ Add a client application**.
+3. **Client ID**: `aebc6443-996d-45c2-90f0-388ff96faa56`. Under **Authorized scopes**, tick `api://<api-client-id>/mcp.read`. Click **Add application**.
+
+   ![Add a client application: the VS Code client ID](images/azure/entra-16-add-vscode-client.png)
+
+4. It appears under **Authorized client applications** with 1 scope. (Our screenshot also shows the Azure CLI, from the optional command-line test at the end of this guide.)
+
+   ![Authorized client applications](images/azure/entra-17-authorized-clients.png)
+
+## 7. Let your account see the clients
+
+Row-level security shows each caller only the clients listed for it in `trading.CallerClient`. For an Entra caller, the key is the user's object ID. A caller with no rows sees no clients at all, so we add rows for your account.
+
+1. Get your object ID:
+
+   ```sh
+   az ad signed-in-user show --query id -o tsv
+   ```
+
+2. Connect as the SQL admin and give that object ID every client. Set `SQLCMDPASSWORD` first if this terminal doesn't have it ([guide 4](04-azure-deployment.md#2-create-the-tables-and-load-the-data), section 2, step 1). Replace `<object-id>` and `<sql-server>`:
+
+   ```sh
+   sqlcmd -S tcp:<sql-server>.database.windows.net,1433 -d TradingDemo -U tradingadmin -Q "INSERT INTO trading.CallerClient (CallerKey, ClientId) SELECT N'<object-id>', ClientId FROM trading.Client; SELECT COUNT(*) AS rows_added FROM trading.CallerClient WHERE CallerKey = N'<object-id>';"
+   ```
+
+   You should see `200`. If you run it a second time, it fails with a primary key violation: the rows are already there, so you can ignore it. To see row-level security at work, give the object ID only some clients instead.
+
+Loading the data again with `--reset` deletes these rows, so run this again afterwards. The `local`, `copilot`, `claude` and `inspector` rows from the data generator are for static tokens and do nothing in Entra mode.
+
+## 8. Switch the web app to Entra
+
+1. Set the web app to Entra mode, with your tenant ID and the API's client ID:
+
+   ```sh
+   az webapp config appsettings set --resource-group <resource-group> --name <web-app> --output none --settings "Auth__Mode=Entra" "Entra__TenantId=<tenant-id>" "Entra__ClientId=<api-client-id>"
+   ```
+
+2. Check the setting names:
+
+   ```sh
+   az webapp config appsettings list --resource-group <resource-group> --name <web-app> --query "[].name" -o tsv
+   ```
+
+   You should see `ConnectionStrings__Trading`, `AllowedHosts`, `Auth__Mode`, `Entra__TenantId` and `Entra__ClientId`. If `Mcp__Tokens__local` is still there, delete it as in [guide 4](04-azure-deployment.md#6-configure-the-web-app-and-test-it), step 7: Entra mode ignores it, and it's one less secret.
+
+3. Check that the server now asks for a token. The app restarts after a settings change, so the first request can take a minute.
+
+   Windows (PowerShell):
+
+   ```powershell
+   curl.exe -i -X POST https://<app-host>/mcp
+   ```
+
+   macOS / Linux:
+
+   ```sh
+   curl -i -X POST https://<app-host>/mcp
+   ```
+
+   You should get `HTTP/1.1 401 Unauthorized` and a header `WWW-Authenticate: Bearer resource_metadata="https://<app-host>/.well-known/oauth-protected-resource/mcp"`. That address tells clients where to sign in: open it in your browser and you'll see your tenant under `authorization_servers` and `api://<api-client-id>/mcp.read` under `scopes_supported`.
+
+## 9. Connect VS Code
+
+VS Code with GitHub Copilot reads MCP servers from `.copilot/mcp-config.json` in your home folder, a file it shares with the Copilot CLI.
+
+1. In VS Code, open the Command Palette (**View** → **Command Palette**, or Ctrl+Shift+P, Cmd+Shift+P on macOS) and run **MCP: Open User Configuration**. Choose **Copilot Global (Recommended) mcp-config.json**, not **VS Code User Configuration (Legacy) mcp.json**. VS Code opens the file:
+   - Windows: `%USERPROFILE%\.copilot\mcp-config.json`
+   - macOS / Linux: `~/.copilot/mcp-config.json`
+
+   ![Open User MCP Configuration: Copilot Global, Recommended, mcp-config.json](images/azure/vscode-00-open-user-config.png)
+
+2. Add a `trading-azure` server, with your app's address. There's no token and no `headers`: VS Code signs you in instead. If the file already has other servers, add `trading-azure` alongside them inside `mcpServers`:
+
+   ```json
+   {
+     "mcpServers": {
+       "trading-azure": {
+         "type": "http",
+         "url": "https://<app-host>/mcp"
+       }
+     }
+   }
+   ```
+
+   ![mcp-config.json with the trading-azure server](images/azure/vscode-01-mcp-config.png)
+
+3. Save the file. Open the Command Palette (Ctrl+Shift+P, or Cmd+Shift+P on macOS), run **MCP: List Servers**, pick **trading-azure** and choose **Start Server**.
+4. VS Code asks **Trust and run MCP server trading-azure?** Click **Trust**.
+
+   ![Trust and run MCP server trading-azure?](images/azure/vscode-02-trust.png)
+
+5. VS Code asks whether the server definition may sign in to Microsoft. Click **Allow**. (On macOS this is a small system dialog, shown here. Other systems show VS Code's own prompt.)
+
+   ![The MCP server definition wants to authenticate to Microsoft: Allow](images/azure/vscode-03-allow.png)
+
+6. Pick your Microsoft account at the top of the window (or **Sign in to another account**, and sign in with the account you assigned in section 5).
+
+   ![Choosing the account for trading-azure](images/azure/vscode-04-pick-account.png)
+
+7. Open the **Output** panel (**View** → **Output**) and choose **MCP: trading-azure** in its list. After a few seconds it says **Discovered 8 tools**. The warnings above it, about failing to fetch authorization server metadata, are harmless: VS Code tries two addresses before the one Entra uses.
+
+   ![Output: Discovered 8 tools](images/azure/vscode-05-tools-discovered.png)
+
+8. Open Copilot Chat in **Agent** mode and ask about the data. For example: "Using the trading-azure MCP server, find the accounts for Thompson." Copilot calls the tools and answers. The account numbers come back masked: Dynamic Data Masking hides them from `mcp_reader`.
+
+   ![Copilot Chat lists four Thompson accounts, with masked account numbers](images/azure/vscode-06-copilot-answer.png)
+
+## 10. Check the audit log
+
+Every tool call is recorded with who made it. Connect as the SQL admin and look at the newest rows:
 
 ```sh
-az login --tenant <tenant-id>
-az account get-access-token --scope api://<api-client-id>/mcp.read --query accessToken -o tsv
+sqlcmd -S tcp:<sql-server>.database.windows.net,1433 -d TradingDemo -U tradingadmin -W -s " | " -Q "SELECT TOP 6 OccurredAtUtc, Source, ToolName, Caller, CallerKey, DatabaseUser, Success FROM trading.AuditLog ORDER BY AuditId DESC;"
 ```
 
-When testing is done, remove Azure CLI under **Expose an API -> Authorized client applications**. Otherwise every assigned user can get a token from the command line, with no consent prompt.
+The rows come in pairs, one written by the server and one by the stored procedure. `Caller` shows your account and object ID (`you@example.com [oid:…]`), `CallerKey` your object ID, and `DatabaseUser` is `mcp_reader`. A lone `procedure` row with no caller is the server's startup check, logged each time the app restarts.
 
-**B. A service client (client credentials, no user)**
-1. New registration `Trading MCP Client (daemon)`.
-2. **Certificates & secrets -> New client secret** (use a certificate in production).
-3. **API permissions -> Add a permission -> My APIs -> Trading MCP Server -> Application permissions -> `Mcp.Read.All`**,
-   then **Grant admin consent**.
+## Optional: test from the command line
+
+To call the server with a token from the command line, for example with MCP Inspector, add the Azure CLI as a client too. Remove it again afterwards: while it's listed, every assigned user can get a token from the command line without a consent prompt.
+
+1. Check that `04b07795-8ddb-461a-bbee-02f9e1bf7b46` is Microsoft's Azure CLI (the ID is the same in every tenant):
+
+   ```sh
+   az ad sp show --id 04b07795-8ddb-461a-bbee-02f9e1bf7b46 --query displayName -o tsv
+   ```
+
+   It should print `Microsoft Azure CLI`.
+2. Add it as in section 6: **Expose an API** → **+ Add a client application**, client ID `04b07795-8ddb-461a-bbee-02f9e1bf7b46`, tick the scope, **Add application**.
+3. Get a token and call a tool. The token lasts about an hour, and it's a password while it lasts, so don't print it:
+
+   Windows (PowerShell):
+
+   ```powershell
+   $env:ENTRA_TOKEN = az account get-access-token --scope api://<api-client-id>/mcp.read --query accessToken -o tsv
+   npx @modelcontextprotocol/inspector --cli https://<app-host>/mcp --header "Authorization: Bearer $env:ENTRA_TOKEN" --method tools/call --tool-name get_dataset_info
+   ```
+
+   macOS / Linux:
+
+   ```sh
+   export ENTRA_TOKEN=$(az account get-access-token --scope api://<api-client-id>/mcp.read --query accessToken -o tsv)
+   npx @modelcontextprotocol/inspector --cli https://<app-host>/mcp --header "Authorization: Bearer $ENTRA_TOKEN" --method tools/call --tool-name get_dataset_info
+   ```
+
+   If getting the token asks for interaction or consent, run `az login --tenant <tenant-id> --scope api://<api-client-id>/mcp.read` and try again.
+4. When you're done, remove the Azure CLI: **Expose an API** → **Authorized client applications** → click `04b07795-…` → **Delete**. Keep the VS Code entry.
+
+## Service clients (no signed-in user)
+
+A service, such as a scheduled job, gets a token with the client credentials flow and the `Mcp.Read.All` app role from section 3:
+
+1. Register a second app, for example `Trading MCP Client (daemon)`.
+2. Under **Certificates & secrets**, add a client secret (use a certificate in production).
+3. Under **API permissions** → **Add a permission** → **My APIs** → **Trading MCP Server** → **Application permissions**, tick `Mcp.Read.All`, then click **Grant admin consent**.
 4. Get a token. Windows (PowerShell):
 
-```powershell
-$body = @{
-  grant_type = "client_credentials"
-  client_id = "<daemon-client-id>"
-  client_secret = "<daemon-secret>"
-  scope = "api://<api-client-id>/.default"
-}
-(Invoke-RestMethod -Method Post -Uri "https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/token" -Body $body).access_token
-```
+   ```powershell
+   $body = @{
+     grant_type = "client_credentials"
+     client_id = "<daemon-client-id>"
+     client_secret = "<daemon-secret>"
+     scope = "api://<api-client-id>/.default"
+   }
+   (Invoke-RestMethod -Method Post -Uri "https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/token" -Body $body).access_token
+   ```
 
-macOS / Linux:
+   macOS / Linux:
 
-```bash
-curl -s -X POST "https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/token" \
-  -d "grant_type=client_credentials" \
-  -d "client_id=<daemon-client-id>" \
-  -d "client_secret=<daemon-secret>" \
-  -d "scope=api://<api-client-id>/.default"
-```
+   ```bash
+   curl -s -X POST "https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/token" \
+     -d "grant_type=client_credentials" \
+     -d "client_id=<daemon-client-id>" \
+     -d "client_secret=<daemon-secret>" \
+     -d "scope=api://<api-client-id>/.default"
+   ```
 
-Avoid pasting live tokens into third-party websites. Decode a demo token locally if needed and check:
-`aud` is your API's client ID, `iss` ends in `/v2.0`, and there's either `scp` containing `mcp.read` (user tokens)
-or `roles` containing `Mcp.Read.All` (service tokens).
+5. Give the service's object ID its clients, as in section 7. Get the object ID with `az ad sp show --id <daemon-client-id> --query id -o tsv`.
 
-## 3. Configure the server
+Avoid pasting live tokens into third-party websites. A valid token has `aud` set to your API's client ID, `iss` ending in `/v2.0`, and either `scp` containing `mcp.read` (user tokens) or `roles` containing `Mcp.Read.All` (service tokens).
 
-To test Entra locally, from the repository root:
+## Testing Entra on your own machine
+
+The server can check Entra tokens locally too. From the repository root:
 
 ```sh
 dotnet user-secrets set "Auth:Mode" "Entra" --project McpServer
@@ -97,84 +312,43 @@ dotnet user-secrets set "Entra:ClientId" "<api-client-id>" --project McpServer
 dotnet run --project McpServer
 ```
 
-On App Service these are `Auth__Mode`, `Entra__TenantId` and `Entra__ClientId`.
-Setting `Auth:Mode` back to `StaticTokens` returns to the simple bearer-token mode for local work.
+Setting `Auth:Mode` back to `StaticTokens` returns to the bearer-token mode of the earlier guides.
 
-## 4. Test it
+## What works today, and what doesn't
 
-On Windows, type `curl.exe` rather than `curl`, otherwise Windows PowerShell runs its own `Invoke-WebRequest` command, which doesn't accept these options. `curl.exe` comes with Windows 10 and 11.
+**Works:** VS Code with GitHub Copilot, signing in as in section 9, and anything that can send an `Authorization: Bearer` header: service callers, scripts, your own agents, and clients that let you supply a token or custom headers.
 
-Windows (PowerShell):
+**Other interactive MCP clients may not.** The MCP authorization flow expects a client to register itself with the authorization server, normally through Dynamic Client Registration (DCR). **Entra ID doesn't offer DCR**, so clients that insist on it can't complete the flow. VS Code avoids this with its own pre-registered client ID, which is why section 6 adds it. In practice:
 
-```powershell
-# No token -> 401, with a WWW-Authenticate header pointing at the protected-resource metadata
-curl.exe -i -X POST http://localhost:5080/mcp
+- Clients that let you enter a pre-registered client ID can work, if you register them as a public client in Entra with the right redirect URIs, and add them as in section 6.
+- Some clients send an RFC 8707 `resource` parameter, which the Entra v2.0 endpoint has been reported to reject (`AADSTS901002`).
+- I found at least one report of Claude's custom connectors failing against Entra for these reasons. **Test each client you plan to use before relying on it.**
+- A common workaround is an authorization gateway in front of the server that handles client registration and token exchange.
 
-# The metadata document that tells clients which authorization server to use
-curl.exe -s http://localhost:5080/.well-known/oauth-protected-resource
-```
-
-macOS / Linux:
-
-```bash
-# No token -> 401, with a WWW-Authenticate header pointing at the protected-resource metadata
-curl -i -X POST http://localhost:5080/mcp
-
-# The metadata document that tells clients which authorization server to use
-curl -s http://localhost:5080/.well-known/oauth-protected-resource
-```
-
-With a valid token, the MCP endpoint answers. The token's object ID needs rows in `trading.CallerClient` first, as described in [guide 4](04-azure-deployment.md#3-configure-entra-id-and-test), otherwise the tools find no clients. For example, with [MCP Inspector](02-run-server-and-inspector.md#2-test-it-with-mcp-inspector):
-
-```sh
-npx @modelcontextprotocol/inspector --cli http://localhost:5080/mcp --header "Authorization: Bearer <entra-token>" --method tools/call --tool-name get_dataset_info
-```
-
-A token for the wrong audience, an expired token, or a token without `mcp.read` / `Mcp.Read.All` receives a 401 or 403 response.
-
-Then run a few tool calls and check the audit log. The `Caller` column now holds the Entra identity, for example
-`alice@contoso.com [oid:...]` or `app:<client-id> [oid:...]`:
-
-```sql
-SELECT TOP 20 * FROM trading.AuditLog ORDER BY AuditId DESC;   -- CallerKey holds the object ID
-```
-
-## 5. What works today, and what doesn't
-
-**Works well:** anything that can attach an `Authorization: Bearer` header, which covers service callers,
-scripts, your own agents and clients that let you supply a token or custom headers.
-
-**Interactive MCP clients are the hard part.** The MCP authorization flow expects the client to register itself
-with the authorization server, normally through Dynamic Client Registration (DCR). **Entra ID doesn't offer DCR**,
-so clients that insist on it can't complete the flow. Microsoft's own guidance says to preconfigure the client
-with a client ID where DCR isn't available. What that means in practice:
-
-- Clients that let you enter a pre-registered client ID can work, if you register them as a public client in Entra
-  with the right redirect URIs.
-- Some clients send an RFC 8707 `resource` parameter, which the Entra v2.0 endpoint has been reported to reject
-  (`AADSTS901002`).
-- I found at least one report of Claude's custom connectors failing against Entra for these reasons.
-  **Test each client you plan to use before relying on it.**
-- A common workaround is an authorization gateway in front of the server that handles client registration and
-  token exchange.
-
-## 6. Troubleshooting
+## Troubleshooting
 
 | Symptom | Likely cause |
 |---------|--------------|
-| 401, log says issuer invalid | Token is v1 (`iss` is `sts.windows.net`). Set `requestedAccessTokenVersion` to 2 in the manifest and fetch a new token. |
+| 401, log says issuer invalid | Token is version 1 (`iss` is `sts.windows.net`). Set `requestedAccessTokenVersion` to 2 (section 4) and sign in again. |
 | 401, log says audience invalid | The token was requested for a different resource. The scope must be `api://<api-client-id>/...`. |
-| 401, signature or key errors | Wrong `Entra:TenantId`, or the server can't reach `login.microsoftonline.com`. |
-| Getting a token fails with `AADSTS50105` | The user isn't assigned to Trading MCP Server. Assign them under **Enterprise applications -> Users and groups** (section 1). |
-| Tools work, but find no accounts, or report "Unknown accountKey" | The token's object ID (`oid`) has no rows in `trading.CallerClient`. Add them as in [guide 4](04-azure-deployment.md#3-configure-entra-id-and-test). |
-| 403 with a valid token | Token has neither `scp` = `mcp.read` nor `roles` = `Mcp.Read.All`. For service clients, check admin consent was granted. |
-| Works in curl but not in a client | The client can't complete OAuth discovery or registration (see section 5). Supply the token directly instead. |
+| 401, signature or key errors | Wrong `Entra__TenantId`, or the server can't reach `login.microsoftonline.com`. |
+| Sign-in fails with `AADSTS50105` | Your account isn't assigned to Trading MCP Server (section 5). |
+| VS Code asks for consent, or sign-in fails with a consent error | VS Code's client ID isn't under **Authorized client applications** (section 6). |
+| VS Code shows no tools from trading-azure | Look at **Output** → **MCP: trading-azure**. Check the URL ends in `/mcp`, then restart the server from **MCP: List Servers**. |
+| Tools work, but find no accounts, or report "Unknown accountKey" | Your object ID has no rows in `trading.CallerClient` (section 7). |
+| 403 with a valid token | The token has neither `scp` = `mcp.read` nor `roles` = `Mcp.Read.All`. For service clients, check admin consent was granted. |
+| The portal refuses the app role with "It contains duplicate value" | The role value clashes with the scope, ignoring case. Use `Mcp.Read.All` (section 3). |
+| Works with a token from the command line, but not in a client | The client can't complete OAuth discovery or registration. See "What works today". |
 
-## 7. Production notes
+## Production notes
 
 - Use certificates, not client secrets, for service clients, or better, managed identities when the caller runs in Azure.
-- Entra gives you Conditional Access, MFA, token lifetime policy, sign-in logs and instant revocation. Pair the
-  server's audit table with Entra's sign-in logs for end-to-end traceability.
-- Keep scopes narrow. If you later add write tools, give them a separate scope (for example `mcp.write`) and a
-  separate policy, so read-only callers can never reach them.
-- Keep **Assignment required** on (section 1), and review the assigned users and groups regularly.
+- Entra gives you Conditional Access, MFA, token lifetime policy, sign-in logs and instant revocation. Pair the server's audit table with Entra's sign-in logs for end-to-end traceability.
+- Keep scopes narrow. If you later add write tools, give them a separate scope (for example `mcp.write`) and a separate policy, so read-only callers can never reach them.
+- Keep **Assignment required** on (section 5), and review the assigned users regularly.
+
+## Clean up
+
+1. In VS Code, delete the `trading-azure` entry from `mcp-config.json`. To sign VS Code out, click the **Accounts** icon (bottom left), choose your account and **Sign out**.
+2. Delete the app registration: **App registrations** → **All applications** → **Trading MCP Server** → **Delete**. If it still appears under **Enterprise applications**, delete it there too.
+3. The `CallerClient` rows go when you delete the database, as in [guide 4](04-azure-deployment.md#clean-up).

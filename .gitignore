@@ -23,7 +23,7 @@ TestResults/
 # Personal notes and Claude Code context, not for the audience (CLAUDE.local.md, VIDEO-NOTES.local.md)
 *.local.md
 SECURITY-REVIEW.md
-azure/notes.md
+/azure/
 
 # dotnet publish output (guide 4)
 publish/

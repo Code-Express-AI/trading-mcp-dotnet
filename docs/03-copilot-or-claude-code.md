@@ -8,11 +8,15 @@ Complete [guide 1](01-docker-database.md). [Guide 2](02-run-server-and-inspector
 
 ## 1. Add the server to VS Code
 
-Open the Command Palette (`Ctrl+Shift+P` on Windows and Linux, `Cmd+Shift+P` on macOS) and run **MCP: Open User Configuration**. Add the `trading` server below. If the file already lists other servers, add `trading` alongside them.
+Open the Command Palette (`Ctrl+Shift+P` on Windows and Linux, `Cmd+Shift+P` on macOS) and run **MCP: Open User Configuration**. Choose **Copilot Global (Recommended) mcp-config.json**, not **VS Code User Configuration (Legacy) mcp.json**. VS Code opens `.copilot/mcp-config.json` in your home folder, a file that Copilot in VS Code shares with the Copilot CLI.
+
+![Open User MCP Configuration: Copilot Global, Recommended, mcp-config.json](images/azure/vscode-00-open-user-config.png)
+
+Add the `trading` server below. If the file already lists other servers, add `trading` alongside them inside `mcpServers`.
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "trading": {
       "type": "http",
       "url": "http://localhost:5080/mcp",
@@ -29,6 +33,8 @@ Replace `<token>` with the `MCP_TOKEN` value from `.env`, or the token you set i
 VS Code can prompt for the token instead, using an `inputs` block and `${input:...}`, but the Copilot Agents window doesn't support input variables. For a local demo, we keep it simple and write the token in. For all the options, see the [VS Code MCP documentation](https://code.visualstudio.com/docs/agent-customization/mcp-servers).
 
 Save the file.
+
+Older versions of VS Code don't offer this choice and open `mcp.json` straight away. That file uses `"servers"` instead of `"mcpServers"`; the rest of the block is the same.
 
 ## 2. Start the server
 
@@ -126,19 +132,7 @@ claude mcp remove trading
 - **No trading tools in the tools picker:** check the server is still running and `http://localhost:5080/health` returns `{"status":"ok"}`, then restart the `trading` server in VS Code.
 - **401 or "unauthorized" errors:** the token doesn't match. Check that the header reads `Bearer ` followed by the exact `MCP_TOKEN` value, with no `<` or `>` left in, then restart the `trading` server.
 - **"Input and command variables are not supported by the Copilot harness":** the configuration still uses `${input:...}`. Replace it with the token itself, as shown in step 1, and delete the `inputs` block.
-- **"Failed to read configuration from .../.copilot/mcp-config.json: mcpServers: Required":** the Copilot CLI's own configuration file is empty or invalid. The Agents window reads it as well as the VS Code configuration. Delete it, then restart VS Code:
-
-  Windows (PowerShell):
-
-  ```powershell
-  Remove-Item "$HOME\.copilot\mcp-config.json"
-  ```
-
-  macOS / Linux:
-
-  ```sh
-  rm ~/.copilot/mcp-config.json
-  ```
+- **"Failed to read configuration from .../.copilot/mcp-config.json: mcpServers: Required":** the file is empty, or has `"servers"` instead of `"mcpServers"`. Open it as in step 1 and make sure the servers sit inside an `"mcpServers"` block, then restart VS Code.
 
 - **Copilot lists the tools but never calls them:** it's probably reading them from the code. Ask again as in step 3, telling it to use the server and not the code.
 - **It works in MCP Inspector but not in VS Code:** the server is fine, so check the URL and header in the VS Code configuration.
