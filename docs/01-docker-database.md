@@ -354,7 +354,7 @@ docker image rm mcr.microsoft.com/mssql/server:2022-latest
 You can use an existing SQL Server 2022 (or later) or Azure SQL Database instead of Docker. Earlier versions won't work, because the audit table is a ledger table.
 
 1. For SQL Server, run `sql/00_create_database.sql` as an administrator connected to `master`. For Azure SQL Database, create an empty database in Azure and skip this script.
-2. Connect to `TradingDemo` and run `sql/01_schema.sql`, `sql/02_security.sql` and `sql/03_procedures.sql`, in that order. In `02_security.sql`, replace the password placeholder with a strong password for `mcp_reader`, and keep it for the MCP server's connection string.
+2. Connect to `TradingDemo` and run `sql/01_schema.sql`, `sql/02_security.sql` and `sql/03_procedures.sql`, in that order. Run them with sqlcmd, after setting the `MCP_READER_PASSWORD` environment variable to a strong password for `mcp_reader`: `02_security.sql` reads it and stops if it isn't set. Keep the password for the MCP server's connection string. In SSMS, turn on SQLCMD mode (Query menu) and add `:setvar MCP_READER_PASSWORD "<password>"` as the first line instead.
 3. Load the data as an administrator. Without Docker there's no `.env` file, so pass the connection string. Keep the single quotes, otherwise your shell can change characters such as `$` in the password:
    ```sh
    dotnet run --project DataGenerator -- 'Server=<server>;Database=TradingDemo;User ID=<admin>;Password=<admin-password>;Encrypt=True'

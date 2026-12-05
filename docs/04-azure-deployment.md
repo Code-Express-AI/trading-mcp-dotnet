@@ -9,7 +9,7 @@ Everything here fits Azure's free tiers: the [Azure SQL Database free offer](htt
 ## 1. Create and prepare Azure SQL
 
 1. Create an Azure SQL logical server and an empty database. Add a firewall rule for your own machine's IP address while you set it up.
-2. Connect to the database as its administrator and run `sql/01_schema.sql`, `sql/02_security.sql` and `sql/03_procedures.sql`, in that order. Skip `00_create_database.sql`. In `02_security.sql`, replace the password placeholder with a strong password for `mcp_reader`.
+2. Connect to the database as its administrator and run `sql/01_schema.sql`, `sql/02_security.sql` and `sql/03_procedures.sql`, in that order. Skip `00_create_database.sql`. Run them with sqlcmd, after setting the `MCP_READER_PASSWORD` environment variable to a strong password for `mcp_reader`: `02_security.sql` reads it and stops if it isn't set.
 3. Load the data from your machine, connecting as the administrator. Keep the single quotes, otherwise your shell can change characters such as `$` in the password:
    ```sh
    dotnet run --project DataGenerator -- 'Server=tcp:<server>.database.windows.net,1433;Database=<database>;User ID=<admin>;Password=<admin-password>;Encrypt=True' --reset

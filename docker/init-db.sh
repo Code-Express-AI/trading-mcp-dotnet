@@ -26,10 +26,8 @@ echo "Running 01_schema.sql..."
 run -d "$DB" -i /sql/01_schema.sql
 
 echo "Running 02_security.sql..."
-# Substitute the mcp_reader password into a temporary copy; the file on disk is untouched.
-sed "s|<<replace-with-a-long-random-password>>|${MCP_READER_PASSWORD}|" /sql/02_security.sql > /tmp/02_security.sql
-run -d "$DB" -i /tmp/02_security.sql
-rm -f /tmp/02_security.sql
+# sqlcmd fills in $(MCP_READER_PASSWORD) from the container's environment.
+run -d "$DB" -i /sql/02_security.sql
 
 echo "Running 03_procedures.sql..."
 run -d "$DB" -i /sql/03_procedures.sql

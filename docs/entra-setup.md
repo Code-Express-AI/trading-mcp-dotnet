@@ -32,7 +32,7 @@ in the Microsoft Graph manifest format). Without this you get v1 tokens, whose i
 format don't match what the server expects.
 
 **App roles** (for service-to-service callers, which have no signed-in user)
-1. Create an app role: display name `Mcp.Read`, value `Mcp.Read`, allowed member types **Applications**, enabled.
+1. Create an app role: display name `Mcp.Read.All`, value `Mcp.Read.All`, allowed member types **Applications**, enabled.
 
 **Who can get a token.** Single tenant means anyone in your tenant, including B2B guests. Without this step, any of them can get a token with `mcp.read` and read every client.
 1. **Entra admin centre -> Enterprise applications -> Trading MCP Server -> Properties**: set **Assignment required** to **Yes** and save.
@@ -58,7 +58,7 @@ When testing is done, remove Azure CLI under **Expose an API -> Authorized clien
 **B. A service client (client credentials, no user)**
 1. New registration `Trading MCP Client (daemon)`.
 2. **Certificates & secrets -> New client secret** (use a certificate in production).
-3. **API permissions -> Add a permission -> My APIs -> Trading MCP Server -> Application permissions -> `Mcp.Read`**,
+3. **API permissions -> Add a permission -> My APIs -> Trading MCP Server -> Application permissions -> `Mcp.Read.All`**,
    then **Grant admin consent**.
 4. Get a token. Windows (PowerShell):
 
@@ -84,7 +84,7 @@ curl -s -X POST "https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/token
 
 Avoid pasting live tokens into third-party websites. Decode a demo token locally if needed and check:
 `aud` is your API's client ID, `iss` ends in `/v2.0`, and there's either `scp` containing `mcp.read` (user tokens)
-or `roles` containing `Mcp.Read` (service tokens).
+or `roles` containing `Mcp.Read.All` (service tokens).
 
 ## 3. Configure the server
 
@@ -130,7 +130,7 @@ With a valid token, the MCP endpoint answers. The token's object ID needs rows i
 npx @modelcontextprotocol/inspector --cli http://localhost:5080/mcp --header "Authorization: Bearer <entra-token>" --method tools/call --tool-name get_dataset_info
 ```
 
-A token for the wrong audience, an expired token, or a token without `mcp.read` / `Mcp.Read` receives a 401 or 403 response.
+A token for the wrong audience, an expired token, or a token without `mcp.read` / `Mcp.Read.All` receives a 401 or 403 response.
 
 Then run a few tool calls and check the audit log. The `Caller` column now holds the Entra identity, for example
 `alice@contoso.com [oid:...]` or `app:<client-id> [oid:...]`:
@@ -167,7 +167,7 @@ with a client ID where DCR isn't available. What that means in practice:
 | 401, signature or key errors | Wrong `Entra:TenantId`, or the server can't reach `login.microsoftonline.com`. |
 | Getting a token fails with `AADSTS50105` | The user isn't assigned to Trading MCP Server. Assign them under **Enterprise applications -> Users and groups** (section 1). |
 | Tools work, but find no accounts, or report "Unknown accountKey" | The token's object ID (`oid`) has no rows in `trading.CallerClient`. Add them as in [guide 4](04-azure-deployment.md#3-configure-entra-id-and-test). |
-| 403 with a valid token | Token has neither `scp` = `mcp.read` nor `roles` = `Mcp.Read`. For service clients, check admin consent was granted. |
+| 403 with a valid token | Token has neither `scp` = `mcp.read` nor `roles` = `Mcp.Read.All`. For service clients, check admin consent was granted. |
 | Works in curl but not in a client | The client can't complete OAuth discovery or registration (see section 5). Supply the token directly instead. |
 
 ## 7. Production notes

@@ -9,8 +9,18 @@ BEGIN
 END
 GO
 
+/* Safety check: sqlcmd warns about a missing variable but carries on, which would give mcp_reader the
+   literal text as its password. ('$' + '(' is split so sqlcmd doesn't replace the pattern itself.) */
+IF N'$(MCP_READER_PASSWORD)' LIKE N'$' + N'(%'
+BEGIN
+    RAISERROR(N'MCP_READER_PASSWORD is not set. Set the environment variable to the mcp_reader password, then run this script again.', 16, 1);
+    SET NOEXEC ON;   -- skip everything below
+END
+GO
+
 -- A contained database user: no server login needed, so this works the same on Azure SQL.
-CREATE USER mcp_reader WITH PASSWORD = '<<replace-with-a-long-random-password>>';
+-- sqlcmd fills in $(MCP_READER_PASSWORD) from the environment variable of the same name.
+CREATE USER mcp_reader WITH PASSWORD = '$(MCP_READER_PASSWORD)';
 
 -- No direct access to any table. Whatever the server code (or a prompt-injected model) tries,
 -- reads and writes fail at the database. The stored procedures in 03 are the only way in.

@@ -40,7 +40,7 @@ public class When_Entra_Authentication_Is_Registered
     public async Task it_should_authorize_users_with_the_required_scope_or_application_role()
     {
         Assert.True(await IsAuthorized(CreateAuthenticatedUser(new Claim("scp", "openid mcp.read profile"))));
-        Assert.True(await IsAuthorized(CreateAuthenticatedUser(new Claim("roles", "MCP.READ"))));
+        Assert.True(await IsAuthorized(CreateAuthenticatedUser(new Claim("roles", "MCP.READ.ALL"))));
         Assert.False(await IsAuthorized(CreateAuthenticatedUser(new Claim("scp", "openid"))));
     }
 

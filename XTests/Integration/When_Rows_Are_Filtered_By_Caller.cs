@@ -31,7 +31,7 @@ public class When_Rows_Are_Filtered_By_Caller : IAsyncLifetime
         var admin = IntegrationDatabase.AdminConnectionString(_database);
         await IntegrationDatabase.RunScriptAsync("01_schema.sql", admin);
         await IntegrationDatabase.RunScriptAsync("02_security.sql", admin,
-            script => script.Replace("<<replace-with-a-long-random-password>>", IntegrationDatabase.ReaderPassword));
+            script => script.Replace("$(MCP_READER_PASSWORD)", IntegrationDatabase.ReaderPassword));
         await IntegrationDatabase.RunScriptAsync("03_procedures.sql", admin);
 
         var options = GeneratorOptions.Parse(

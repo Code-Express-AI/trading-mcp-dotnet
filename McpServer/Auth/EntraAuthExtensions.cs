@@ -25,7 +25,7 @@ public static class EntraAuthExtensions
         var tenantId = Required(config, "Entra:TenantId");
         var clientId = Required(config, "Entra:ClientId");        // the API app registration's Application (client) ID
         var scope = config["Entra:RequiredScope"] ?? "mcp.read";   // delegated permission, for signed-in users
-        var role = config["Entra:RequiredRole"] ?? "Mcp.Read";     // app role, for daemon/service clients
+        var role = config["Entra:RequiredRole"] ?? "Mcp.Read.All"; // app role, for service clients; Entra needs it to differ from the scope ignoring case
 
         // The v2.0 authority publishes the signing keys and the expected issuer.
         var authority = $"https://login.microsoftonline.com/{tenantId}/v2.0";
