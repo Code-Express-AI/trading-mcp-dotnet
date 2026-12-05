@@ -9,7 +9,8 @@ namespace TradingMcp.Audit;
 
 /// <summary>
 /// Wraps every tool call: who called it, with what arguments, how long it took, how many rows came
-/// back, and whether it succeeded. Argument problems go back to the model as they are, so it can fix them.
+/// back, and whether it succeeded. Argument problems go back to the model as they are, so it can fix them,
+/// and so does "the database is unavailable, ask again in a minute".
 /// Any other error is logged in full on the server, but only a generic message goes back to the model,
 /// so schema details never leak into a conversation.
 /// </summary>
@@ -42,6 +43,11 @@ public sealed class AuditService(
         catch (ToolArgumentException ex)
         {
             error = Truncate($"Invalid arguments: {ex.Message}", 500);
+            throw;
+        }
+        catch (DatabaseUnavailableException ex)
+        {
+            error = ex.Message;
             throw;
         }
         catch (OperationCanceledException)

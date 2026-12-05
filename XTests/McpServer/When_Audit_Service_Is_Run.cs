@@ -57,6 +57,19 @@ public class When_Audit_Service_Is_Run
     }
 
     [Fact]
+    public async Task it_should_tell_the_model_to_ask_again_when_the_database_is_unavailable()
+    {
+        var auditService = CreateAuditService();
+
+        var exception = await Assert.ThrowsAsync<DatabaseUnavailableException>(() => auditService.RunAsync<string>(
+            "get_dataset_info", new { }, () => throw new DatabaseUnavailableException()));
+
+        Assert.Contains("call this tool again with the same arguments", exception.Message);
+        await _repository.Received(1).WriteAuditAsync(
+            Arg.Any<string>(), "get_dataset_info", Arg.Any<string>(), null, Arg.Any<int>(), false, exception.Message);
+    }
+
+    [Fact]
     public async Task it_should_hide_other_errors_behind_a_generic_message_that_discourages_retrying()
     {
         var auditService = CreateAuditService();

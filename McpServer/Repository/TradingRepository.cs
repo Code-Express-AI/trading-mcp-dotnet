@@ -20,6 +20,9 @@ public sealed class TradingRepository(Func<SqlConnection> connect, Func<ClaimsPr
     // with THROW and an error number of 50000 or more. Those messages are written for the model.
     private const int FirstUserDefinedErrorNumber = 50000;
 
+    // Azure SQL: "Database is not currently available", for example a serverless database resuming.
+    private const int DatabaseNotAvailable = 40613;
+
     // Every session carries who's asking: 'caller' is the readable name the audit log uses, and 'caller_key' is the
     // stable key that row-level security (02_security.sql) matches against trading.CallerClient.
     // read_only: nothing later in the session can change them. A pooled connection is reset before it's reused,
@@ -64,6 +67,10 @@ public sealed class TradingRepository(Func<SqlConnection> connect, Func<ClaimsPr
         catch (SqlException exception) when (exception.Number >= FirstUserDefinedErrorNumber)
         {
             throw new ToolArgumentException(exception.Message);
+        }
+        catch (SqlException exception) when (exception.Number == DatabaseNotAvailable)
+        {
+            throw new DatabaseUnavailableException();
         }
     }
 
