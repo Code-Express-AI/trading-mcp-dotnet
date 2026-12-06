@@ -14,8 +14,6 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageReference Include="Dapper" Version="2.1.100" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
-    <!-- Pinned: SqlClient 7.1.1 pulls in 9.0.18, which has known vulnerabilities. -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup>
