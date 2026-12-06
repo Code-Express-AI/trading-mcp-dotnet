@@ -6,12 +6,12 @@ No Entra experience needed: a **tenant** is your organisation's directory of use
 
 The server acts as an OAuth 2.0 **resource server**: it never issues tokens, it only checks tokens that Entra issues. You register the server with Entra as an API, say who may use it, then let a client (VS Code) get tokens for it.
 
-```
-Client (VS Code) --1. sign in, get token--> Entra ID
-Client --2. POST /mcp  Authorization: Bearer <token>--> MCP server
-MCP server --3. checks signature, issuer, audience, expiry, scope or role--> runs the tool
-MCP server --4. connects as mcp_reader, sets caller_key = the token's oid--> Azure SQL
-```
+How a request works:
+
+1. VS Code signs you in to Entra ID and gets a token for the server.
+2. VS Code calls the server (`POST /mcp`) with the token in the `Authorization: Bearer` header.
+3. The server checks the token's signature, issuer, audience, expiry, and scope or role, then runs the tool.
+4. The tool connects to Azure SQL as `mcp_reader` and sets `caller_key` to the token's `oid`.
 
 Entra signs you in to the **MCP server**, not to the database. The server still connects to Azure SQL as `mcp_reader`, with the same password as before. What changes is the caller: the server takes your object ID from the token's `oid` claim and sets it as `caller_key` in the session context of every connection, read-only. Row-level security filters on `caller_key` to decide which clients you see. Section 7 gives your object ID its clients.
 
@@ -27,7 +27,7 @@ The screens below are in the Azure portal. The Entra admin centre (entra.microso
 
 **Contents**
 
-- [1. Register the API](#1-register-the-api)
+- [1. Register the MCP server with Entra ID](#1-register-the-mcp-server-with-entra-id)
 - [2. Expose the mcp.read scope](#2-expose-the-mcpread-scope)
 - [3. Add an app role for service callers](#3-add-an-app-role-for-service-callers)
 - [4. Ask for version 2 tokens](#4-ask-for-version-2-tokens)
@@ -46,7 +46,7 @@ The screens below are in the Azure portal. The Entra admin centre (entra.microso
 - [Clean up](#clean-up)
 - [Give another person access](#give-another-person-access)
 
-## 1. Register the API
+## 1. Register the MCP server with Entra ID
 
 1. In the portal's top search bar, type `app regis` and click **App registrations**.
 
@@ -60,8 +60,8 @@ The screens below are in the Azure portal. The Entra admin centre (entra.microso
    ![Register an application: Trading MCP Server, single tenant](images/azure/entra-02-register.png)
 
 3. Click **Register**. The app's **Overview** opens. Copy two values and keep them with your other names:
-   - **Application (client) ID**: we call it `<api-client-id>`.
-   - **Directory (tenant) ID**: we call it `<tenant-id>`.
+   - **Application (client) ID**: we call it `<api-client-id>`. This is the app registration's own ID: tokens for the server are issued for it.
+   - **Directory (tenant) ID**: we call it `<tenant-id>`. This is the ID of your whole tenant, not of this app: every app registration in it shows the same one. The server uses it in section 8 to accept only tokens issued by your tenant.
 
    ![The new app registration's overview, with the client and tenant IDs](images/azure/entra-03-overview.png)
 
@@ -132,11 +132,11 @@ By default, anyone in your tenant, including guests, can get a token for the API
 
    ![Users and groups: no assignments yet](images/azure/entra-11-users-and-groups.png)
 
-4. Under **Users**, click **None Selected**. Tick your own account, then click **Select**.
+4. Under **Users**, click **None Selected**. Tick your own account (the one you sign in to Azure with), then click **Select**.
 
    ![Selecting a user to assign](images/azure/entra-12-select-user.png)
 
-5. Click **Assign**. Entra's free tier can't assign groups (that needs Entra ID P1 or P2), so assign people one by one. To add someone else later, see [Give another person access](#give-another-person-access).
+5. Click **Assign**. Entra's free tier can't assign groups (that needs a paid Entra ID Premium P1 or Premium P2 licence), so assign people one by one. To add someone else later, see [Give another person access](#give-another-person-access).
 
    ![Add Assignment with one user selected](images/azure/entra-13-assign.png)
 
@@ -146,7 +146,7 @@ By default, anyone in your tenant, including guests, can get a token for the API
 
 ## 6. Let VS Code sign in
 
-VS Code signs in to Entra with its own Microsoft client ID, `aebc6443-996d-45c2-90f0-388ff96faa56` (Microsoft documents it in [Configure an MCP server on App Service for VS Code](https://learn.microsoft.com/azure/app-service/configure-authentication-mcp-server-vscode)). Adding it as an authorized client lets it ask for `mcp.read` without a consent prompt.
+VS Code signs in to Entra with its own Microsoft client ID, `aebc6443-996d-45c2-90f0-388ff96faa56`[^clients] (Microsoft documents it in [Configure an MCP server on App Service for VS Code](https://learn.microsoft.com/azure/app-service/configure-authentication-mcp-server-vscode)). Adding it as an authorized client lets it ask for `mcp.read` without a consent prompt.
 
 1. Open **App registrations** again. It opens on **Owned applications**, which may be empty even though you registered the app. Click **All applications**, then **Trading MCP Server**.
 
@@ -191,7 +191,7 @@ Loading the data again with `--reset` deletes these rows, so run this again afte
 
 ## 8. Switch the web app to Entra
 
-1. Set the web app to Entra mode, with your tenant ID and the API's client ID:
+1. Set the web app to Entra mode, with your tenant ID and the API's client ID:[^switch-back]
 
    ```sh
    az webapp config appsettings set --resource-group <resource-group> --name <web-app> --output none --settings "Auth__Mode=Entra" "Entra__TenantId=<tenant-id>" "Entra__ClientId=<api-client-id>"
@@ -403,3 +403,15 @@ sqlcmd -S tcp:<sql-server>.database.windows.net,1433 -d TradingDemo -U tradingad
 ```
 
 They then connect VS Code as in section 9 and sign in as `newuser@mycompany.com`, with no consent prompt, because you consented for everyone you assign. Copilot finds the Thompson accounts for them, and no other clients. To take access away, remove their assignment under **Users and groups**, which stops them signing in, then delete their rows with `DELETE FROM trading.CallerClient WHERE CallerKey = N'<object-id>';`.
+
+[^clients]: **Well-known client IDs.** Microsoft's own tools sign in to Entra with fixed client IDs, the same in every tenant. These are the ones you're most likely to add under **Authorized client applications**:
+
+    | Client | Client ID |
+    |---|---|
+    | VS Code (including GitHub Copilot) | `aebc6443-996d-45c2-90f0-388ff96faa56` |
+    | Azure CLI (`az`) | `04b07795-8ddb-461a-bbee-02f9e1bf7b46` |
+    | Azure PowerShell (`Connect-AzAccount`) | `1950a258-227b-4e31-a9cf-717495945fc2` |
+
+    Add only the clients you use. Each one you add can get a token for the server for any assigned user, without a consent prompt. Before adding an ID, check which app it is with `az ad sp show --id <client-id> --query displayName -o tsv`.
+
+[^switch-back]: **Switching back to the static token.** Set `Auth__Mode=StaticTokens` and add a `local` token again (make one as in [guide 4](04-azure-deployment.md#6-configure-the-web-app-and-test-it), step 2), in one command: `az webapp config appsettings set --resource-group <resource-group> --name <web-app> --output none --settings "Auth__Mode=StaticTokens" "Mcp__Tokens__local=<token>"`. The server won't start in static mode without a token, and its log says so. The Entra settings can stay: static mode ignores them, so switching back to Entra later only needs `Auth__Mode=Entra`. Then delete the token again, as in guide 4, section 6, step 7.

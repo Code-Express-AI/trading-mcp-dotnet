@@ -2,11 +2,11 @@
 
 This guide puts the trading demo on Azure: the database on **Azure SQL Database**, the MCP server on **Azure App Service**, and sign-in with **Microsoft Entra ID** instead of a shared token. At the end, VS Code signs you in with your Microsoft account and Copilot answers questions from the cloud copy.
 
-This guide assumes you know .NET but have never used Azure. You don't need much SQL: every command is given in full. We go click by click, with a screenshot for each screen, because the Azure portal has a lot of options and most of them don't matter here. When a screen has settings we don't mention, leave them as they are.
+This guide assumes you know .NET but have never used Azure. You don't need much SQL: every command is given in full. We go click by click, with a screenshot for each step, because the Azure portal has a lot of options and most of them don't matter here. When a screen has settings we don't mention, leave them as they are.
 
 Everything fits Azure's free tiers: the [Azure SQL Database free offer](https://learn.microsoft.com/azure/azure-sql/database/free-offer) and the App Service **Free (F1)** plan. The portal changes from time to time, so if a label has moved, look for the nearest match.
 
-> **New Azure account?** A brand-new free account can't create the web app in section 3: its App Service quota is zero. [Azure troubleshooting](azure-troubleshooting.md) explains the fix (upgrading to pay-as-you-go keeps your free credit). Read it before you start, and save yourself the surprise.
+> **New Azure account?** A brand-new free account can't create the web app in section 3: its App Service quota is zero. [Azure troubleshooting](azure-troubleshooting.md) explains the fix: you'll need to upgrade to pay-as-you-go, but don't worry, everything we select stays within the free tiers. Read it before you start, and save yourself some time figuring out why you can't create a new App Service.
 
 **Contents**
 
@@ -44,7 +44,7 @@ You need:
   ```
 
   On Linux without Homebrew, see [Download and install sqlcmd](https://learn.microsoft.com/sql/tools/sqlcmd/sqlcmd-download-install).
-- The **Azure CLI**, to create firewall rules and deploy the server. Install it with one of these:
+- The **Azure CLI**, to create database firewall rules and deploy the server. Install it with one of these:
 
   Windows (PowerShell):
 
@@ -77,6 +77,7 @@ Pick your names before you start and write them down. The screenshots show the n
 | SQL server | `sql-trading-demo-<your initials>` | Must be unique across all of Azure |
 | Database | `TradingDemo` | |
 | SQL admin login | `tradingadmin` | |
+| MCP server's login | `mcp_reader` | Don't change this name: the SQL scripts create it and the server's connection string uses it. You make its password in section 2 |
 | App Service plan | `asp-trading-demo` | |
 | Web app | `app-trading-demo` | |
 
@@ -114,16 +115,16 @@ Wherever a command shows `<resource-group>`, `<sql-server>` or `<web-app>`, put 
 9. Click **Next : Networking**.
    - **Connectivity method**: **Public endpoint**.
    - **Allow Azure services and resources to access this server**: **No**. **Yes** would let in every Azure customer's resources, not just your app.
-   - **Add current client IP address**: **Yes**, so your own machine can run the scripts.
+   - **Add current client IP address**: **Yes**, so your own machine can run the scripts. Your IP address can change over time. If `sqlcmd` later fails with error 40615, add your new IP address as in [Azure troubleshooting](azure-troubleshooting.md#sqlcmd-fails-with-error-40615-client-with-ip-address--is-not-allowed).
    - **Connection policy**: **Default**.
 
    ![Networking tab: public endpoint, Azure services No, current client IP Yes](images/azure/sql-05-networking.png)
 
-10. Scroll down. **Minimum TLS version**: **TLS 1.2**. (TLS 1.3 needs a stricter connection setting than the server uses.)
+10. Scroll down. **Minimum TLS version**: **TLS 1.2**.[^tls]
 
     ![Networking tab: minimum TLS version 1.2](images/azure/sql-06-networking-tls.png)
 
-11. Click **Next : Security**. **Enable Microsoft Defender for SQL**: **Not now**. Leave **Ledger** as **Not configured**: the project's scripts create the one ledger table they need.
+11. Click **Next : Security**. **Enable Microsoft Defender for SQL**: **Not now**. Leave **Ledger** as **Not configured**: it would make every table a ledger table, and the project's scripts already create the one ledger table they need, the audit log. To store the digests of the `TradingDemo` database's audit log ledger table in immutable storage (Azure Blob Storage), see [Optional: auditing and ledger digests](#optional-auditing-and-ledger-digests).
 
     ![Security tab: Defender Not now, Ledger not configured](images/azure/sql-07-security.png)
 
@@ -147,7 +148,7 @@ Wherever a command shows `<resource-group>`, `<sql-server>` or `<web-app>`, put 
 
 Now we run the same SQL scripts as the Docker setup, from your own machine. The database already exists, so we skip `00_create_database.sql`.
 
-1. Put the admin password in an environment variable, so it never appears in a command or your shell history. sqlcmd reads it from `SQLCMDPASSWORD`. Paste the password when asked and press Enter: nothing shows as you type.
+1. Put the admin password in an environment variable, so it never appears in a command or your shell history. sqlcmd reads it from `SQLCMDPASSWORD`. When you run the command, it waits for the SQL admin password. Paste it and press Enter. Nothing shows as you paste or type, and on macOS and Linux there's no prompt either: the cursor just waits.
 
    Windows (PowerShell):
 
@@ -254,7 +255,7 @@ The web app is where the MCP server runs.
    ![Basics tab filled in, with the Free F1 plan](images/azure/app-04-basics.png)
 
 6. Click **Next : Database**. Leave it as it is: we already have a database.
-7. Click **Next : Deployment**. **Continuous deployment**: **Disable**. We deploy from the command line in section 5.
+7. Click **Next : Deployment**. **Continuous deployment**: **Disable**. Turning it on writes a GitHub Actions workflow into your fork and deploys on every push. For a demo, one deploy from the command line (section 5) is simpler. For production, see [Before you go to production](#before-you-go-to-production).
 
    ![Deployment tab: continuous deployment disabled](images/azure/app-05-deployment.png)
 
@@ -357,7 +358,11 @@ To deploy a new version later, delete the `publish` folder and `publish.zip`, so
 
 First we run the server with a static token, exactly as on your own machine. That proves the app, the firewall and the database work before Entra comes in.
 
-1. If this is still the terminal from section 2, `MCP_READER_PASSWORD` is already set: skip to step 2. Otherwise put the `mcp_reader` password back in it, from your password manager. Paste it when asked and press Enter:
+On Azure the server reads its settings from the web app's **app settings**, not from `.env` or user-secrets: it runs in Production, where it ignores both. App Service passes each app setting to the server as an environment variable, and .NET reads a double underscore as the `:` in a setting's name, so `ConnectionStrings__Trading` becomes `ConnectionStrings:Trading`. Changing a setting restarts the app.
+
+App Service encrypts app settings at rest, but anyone with enough access to the web app in Azure can read them. Ideally the `mcp_reader` password and the token would live in **Azure Key Vault**, with the app settings only pointing to them. We don't use Key Vault here because it charges for every operation: only a few cents, but this guide stays within the free tiers. For production, see [Before you go to production](#before-you-go-to-production).
+
+1. If this is still the terminal from section 2, `MCP_READER_PASSWORD` is already set: skip to step 2. Otherwise put the `mcp_reader` password back in it, from your password manager. The command waits for the password, as in section 2: paste it and press Enter. Nothing shows on screen.
 
    Windows (PowerShell):
 
@@ -401,6 +406,8 @@ First we run the server with a static token, exactly as on your own machine. Tha
    ```
 
    `AllowedHosts` is the Default domain from section 3, without `https://`. A request for any other host name gets a 400 response.
+
+   Keep the token's name, `local` (in `Mcp__Tokens__local`): row-level security gives that name every client, and a token with any other name finds no data.
 
 4. Turn on **HTTPS only** and require TLS 1.2. Without HTTPS only, a client that connects with `http://` sends its token unencrypted, and a redirect doesn't help: the token has already been sent.
 
@@ -490,3 +497,6 @@ This project is a demo. Before putting an MCP server like this in front of a rea
 - **Lock down who can reach the server.** If your users work from known networks, allow only those addresses with App Service access restrictions. If they're all in a few countries, a geo-filter on Azure Front Door's WAF, or Cloudflare, blocks the rest of the world before requests reach the app. Treat it as a noise filter, not a security control: a VPN gets around it, and it blocks your own users when they travel.
 - **Ship logs and audit data off the server.** Send logs to Application Insights or Log Analytics. Remember that the audit log records the arguments, such as names searched for, so treat it as sensitive.
 - **Use short-lived tokens.** The local static tokens never expire. Use Entra ID, so tokens expire and access can be revoked centrally.
+- **Deploy from a pipeline, not a laptop.** Build and deploy with GitHub Actions (the `azure/webapps-deploy` action), signing in to Azure with OpenID Connect, so no password or publish profile is stored in GitHub. Every deploy is then built from a known commit and recorded.
+
+[^tls]: **Why TLS 1.2 and not 1.3?** TLS 1.3 is stronger, but it doesn't fit how this guide connects. The server's connection string uses `Encrypt=True`. In that mode, SQL Server's protocol (TDS 7.x) sets up TLS inside its own opening messages, and that only goes up to TLS 1.2. TLS 1.3 needs `Encrypt=Strict`, which uses TDS 8.0: TLS starts first, as with HTTPS, and everything else runs inside it. So with the minimum set to 1.3 and nothing else changed, the server can't connect. Switching would also change every `sqlcmd` command in this guide, and Windows 10 doesn't support TLS 1.3 at all, so many readers would get stuck in section 2. TLS 1.2 with the modern ciphers Azure SQL offers is still secure, so we chose the setting that works for everyone. For TLS 1.3 in production, set `Encrypt=Strict` in the connection string, check every client that connects supports TLS 1.3, then raise the minimum to 1.3.
