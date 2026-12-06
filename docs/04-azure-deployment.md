@@ -8,6 +8,21 @@ Everything fits Azure's free tiers: the [Azure SQL Database free offer](https://
 
 > **New Azure account?** A brand-new free account can't create the web app in section 3: its App Service quota is zero. [Azure troubleshooting](azure-troubleshooting.md) explains the fix (upgrading to pay-as-you-go keeps your free credit). Read it before you start, and save yourself the surprise.
 
+**Contents**
+
+- [Before you start](#before-you-start)
+- [1. Create the database](#1-create-the-database)
+- [2. Create the tables and load the data](#2-create-the-tables-and-load-the-data)
+- [3. Create the web app](#3-create-the-web-app)
+- [4. Let the web app reach the database](#4-let-the-web-app-reach-the-database)
+- [5. Publish and deploy the server](#5-publish-and-deploy-the-server)
+- [6. Configure the web app and test it](#6-configure-the-web-app-and-test-it)
+- [7. Switch to Entra ID sign-in](#7-switch-to-entra-id-sign-in)
+- [The first call after a quiet spell](#the-first-call-after-a-quiet-spell)
+- [Optional: auditing and ledger digests](#optional-auditing-and-ledger-digests)
+- [Clean up](#clean-up)
+- [Before you go to production](#before-you-go-to-production)
+
 ## Before you start
 
 You need:

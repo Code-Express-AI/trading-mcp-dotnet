@@ -25,6 +25,27 @@ EXEC sys.sp_set_session_context @key = N'caller_key', @value = @CallerKey, @read
 
 The screens below are in the Azure portal. The Entra admin centre (entra.microsoft.com) has the same pages, if you prefer it.
 
+**Contents**
+
+- [1. Register the API](#1-register-the-api)
+- [2. Expose the mcp.read scope](#2-expose-the-mcpread-scope)
+- [3. Add an app role for service callers](#3-add-an-app-role-for-service-callers)
+- [4. Ask for version 2 tokens](#4-ask-for-version-2-tokens)
+- [5. Decide who can sign in](#5-decide-who-can-sign-in)
+- [6. Let VS Code sign in](#6-let-vs-code-sign-in)
+- [7. Let your account see the clients](#7-let-your-account-see-the-clients)
+- [8. Switch the web app to Entra](#8-switch-the-web-app-to-entra)
+- [9. Connect VS Code](#9-connect-vs-code)
+- [10. Check the audit log](#10-check-the-audit-log)
+- [Optional: test from the command line](#optional-test-from-the-command-line)
+- [Service clients (no signed-in user)](#service-clients-no-signed-in-user)
+- [Testing Entra on your own machine](#testing-entra-on-your-own-machine)
+- [What works today, and what doesn't](#what-works-today-and-what-doesnt)
+- [Troubleshooting](#troubleshooting)
+- [Production notes](#production-notes)
+- [Clean up](#clean-up)
+- [Give another person access](#give-another-person-access)
+
 ## 1. Register the API
 
 1. In the portal's top search bar, type `app regis` and click **App registrations**.
@@ -115,7 +136,7 @@ By default, anyone in your tenant, including guests, can get a token for the API
 
    ![Selecting a user to assign](images/azure/entra-12-select-user.png)
 
-5. Click **Assign**. On Entra's free tier you can't assign groups, so assign people one by one.
+5. Click **Assign**. Entra's free tier can't assign groups (that needs Entra ID P1 or P2), so assign people one by one. To add someone else later, see [Give another person access](#give-another-person-access).
 
    ![Add Assignment with one user selected](images/azure/entra-13-assign.png)
 
@@ -371,3 +392,14 @@ Setting `Auth:Mode` back to `StaticTokens` returns to the bearer-token mode of t
 1. In VS Code, delete the `trading-azure` entry from `mcp-config.json`. To sign VS Code out, click the **Accounts** icon (bottom left), choose your account and **Sign out**.
 2. Delete the app registration: **App registrations** → **All applications** → **Trading MCP Server** → **Delete**. If it still appears under **Enterprise applications**, delete it there too.
 3. The `CallerClient` rows go when you delete the database, as in [guide 4](04-azure-deployment.md#clean-up).
+
+## Give another person access
+
+Each person needs three things: an account in your tenant, an assignment to the app, and their own rows in `trading.CallerClient`. Without the rows they can sign in, but they see no clients. Say a new colleague, `newuser@mycompany.com`, needs access. If they aren't under **Users** in the portal, create them with **+ New user** → **Create new user**, with a sign-in name on a domain your tenant owns (`mycompany.com` if you've added it, otherwise `<tenant>.onmicrosoft.com`). Someone from another organisation is invited as a guest instead, which this guide doesn't cover. Then assign them as in section 5: **Enterprise applications** → **Trading MCP Server** → **Users and groups** → **+ Add user/group**, one person at a time on the free tier. Get their object ID, and give it their clients as in section 7. This example gives them only the Thompsons, so you can see row-level security at work:
+
+```sh
+az ad user show --id newuser@mycompany.com --query id -o tsv
+sqlcmd -S tcp:<sql-server>.database.windows.net,1433 -d TradingDemo -U tradingadmin -Q "INSERT INTO trading.CallerClient (CallerKey, ClientId) SELECT N'<object-id>', ClientId FROM trading.Client WHERE FullName LIKE N'% Thompson'; SELECT COUNT(*) AS rows_added FROM trading.CallerClient WHERE CallerKey = N'<object-id>';"
+```
+
+They then connect VS Code as in section 9 and sign in as `newuser@mycompany.com`, with no consent prompt, because you consented for everyone you assign. Copilot finds the Thompson accounts for them, and no other clients. To take access away, remove their assignment under **Users and groups**, which stops them signing in, then delete their rows with `DELETE FROM trading.CallerClient WHERE CallerKey = N'<object-id>';`.
