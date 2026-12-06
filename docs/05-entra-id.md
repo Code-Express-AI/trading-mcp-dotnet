@@ -10,9 +10,18 @@ The server acts as an OAuth 2.0 **resource server**: it never issues tokens, it 
 Client (VS Code) --1. sign in, get token--> Entra ID
 Client --2. POST /mcp  Authorization: Bearer <token>--> MCP server
 MCP server --3. checks signature, issuer, audience, expiry, scope or role--> runs the tool
+MCP server --4. connects as mcp_reader, sets caller_key = the token's oid--> Azure SQL
 ```
 
-Entra signs you in to the **MCP server**, not to the database. The server still connects to Azure SQL as `mcp_reader`, and passes your Entra object ID to the database with each call. Row-level security uses it to decide which clients you see.
+Entra signs you in to the **MCP server**, not to the database. The server still connects to Azure SQL as `mcp_reader`, with the same password as before. What changes is the caller: the server takes your object ID from the token's `oid` claim and sets it as `caller_key` in the session context of every connection, read-only. Row-level security filters on `caller_key` to decide which clients you see. Section 7 gives your object ID its clients.
+
+This is the statement the server runs on each connection it opens (`McpServer/Repository/TradingRepository.cs`), with `@CallerKey` set to your object ID:
+
+```sql
+EXEC sys.sp_set_session_context @key = N'caller_key', @value = @CallerKey, @read_only = 1;
+```
+
+`@read_only = 1` means nothing that runs on the connection afterwards can change the value and switch to another caller.
 
 The screens below are in the Azure portal. The Entra admin centre (entra.microsoft.com) has the same pages, if you prefer it.
 
@@ -133,7 +142,13 @@ VS Code signs in to Entra with its own Microsoft client ID, `aebc6443-996d-45c2-
 
 ## 7. Let your account see the clients
 
-Row-level security shows each caller only the clients listed for it in `trading.CallerClient`. For an Entra caller, the key is the user's object ID. A caller with no rows sees no clients at all, so we add rows for your account.
+Row-level security decides which rows each caller can see. For an Entra caller it works like this:
+
+1. When you sign in, Entra puts your object ID in the token, as the `oid` claim. The object ID is your account's permanent ID in the tenant.
+2. On every database connection it opens, the server sets `caller_key` to that object ID, read-only, in the session context.
+3. On every query, a security policy filters `Client`, `Account` and `Trade`. A row comes back only if `trading.CallerClient` has a row pairing that client with the current `caller_key`.
+
+So `trading.CallerClient` is what links the person who signed in to the clients they can see. The data generator only adds rows for the static tokens. Your object ID has no rows yet, so the tools would find no clients and no accounts. There's no error, just empty results. Next we give your object ID every client.
 
 1. Get your object ID:
 
@@ -147,7 +162,9 @@ Row-level security shows each caller only the clients listed for it in `trading.
    sqlcmd -S tcp:<sql-server>.database.windows.net,1433 -d TradingDemo -U tradingadmin -Q "INSERT INTO trading.CallerClient (CallerKey, ClientId) SELECT N'<object-id>', ClientId FROM trading.Client; SELECT COUNT(*) AS rows_added FROM trading.CallerClient WHERE CallerKey = N'<object-id>';"
    ```
 
-   You should see `200`. If you run it a second time, it fails with a primary key violation: the rows are already there, so you can ignore it. To see row-level security at work, give the object ID only some clients instead.
+   The `INSERT … SELECT` adds one row for each client in `trading.Client`, pairing your object ID with that client's `ClientId`.
+
+   You should see `200`. If you run it a second time, it fails with a primary key violation: the rows are already there, so you can ignore it. To see row-level security at work, give the object ID only some clients instead: change `SELECT N'<object-id>', ClientId` to `SELECT TOP 50 N'<object-id>', ClientId`.
 
 Loading the data again with `--reset` deletes these rows, so run this again afterwards. The `local`, `copilot`, `claude` and `inspector` rows from the data generator are for static tokens and do nothing in Entra mode.
 
