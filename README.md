@@ -200,6 +200,8 @@ Each layer grants only what's needed, and holds even if the one above it fails.
 | What leaks | Account numbers and emails are masked, and unexpected database errors never reach the model, only a generic message |
 | What's recorded | Every call, in an append-only ledger table whose rows even `sa` can't change or delete, with a hash chain that shows tampering when checked against a saved digest. The server writes a row with the outcome, and each stored procedure writes its own before it returns any data, so a call that bypasses the server still leaves a row |
 
+There's nothing for server-side request forgery (SSRF) to exploit: no tool takes a URL, and the server only connects to its own database and, with Entra ID, to Microsoft's sign-in service, both at addresses set in configuration. In short, SSRF does not apply.
+
 Before using this pattern with a real database, see [Before you go to production](docs/04-azure-deployment.md#before-you-go-to-production).
 
 ## Tested with
