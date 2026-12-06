@@ -131,6 +131,15 @@ az group delete --name DefaultResourceGroup-PAR --yes --no-wait
 
 Only delete groups you've checked. On an older subscription, a `DefaultResourceGroup-…` group may hold workspaces that other services use.
 
+## On Windows, `az login` says "That Microsoft account doesn't exist"
+
+The Windows sign-in dialog doesn't work with some work accounts. Make `az login` use your browser instead:
+
+```powershell
+az config set core.enable_broker_on_windows=false
+az login
+```
+
 ## The Azure CLI prints "SyntaxWarning: invalid escape sequence"
 
 Some versions of the Azure CLI print this warning when they run on a newer version of Python. It's harmless: the command still works.

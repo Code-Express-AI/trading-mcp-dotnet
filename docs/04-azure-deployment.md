@@ -61,7 +61,7 @@ You need:
   On Linux, see [Install the Azure CLI on Linux](https://learn.microsoft.com/cli/azure/install-azure-cli-linux).
 - Optional: Node.js, only for the MCP Inspector test in section 6.
 
-Open a new terminal, so it finds both tools, and run every command from the repository root. Sign in to Azure (this opens your browser; if it asks which subscription to use, pick yours):
+Open a new terminal, so it finds both tools, and run every command from the repository root. Sign in to Azure. On Windows this opens a Windows sign-in dialog; on macOS and Linux it opens your browser. If it asks which subscription to use, pick yours:
 
 ```sh
 az login
@@ -148,7 +148,7 @@ Wherever a command shows `<resource-group>`, `<sql-server>` or `<web-app>`, put 
 
 Now we run the same SQL scripts as the Docker setup, from your own machine. The database already exists, so we skip `00_create_database.sql`.
 
-1. Put the admin password in an environment variable, so it never appears in a command or your shell history. sqlcmd reads it from `SQLCMDPASSWORD`. When you run the command, it waits for the SQL admin password. Paste it and press Enter. Nothing shows as you paste or type, and on macOS and Linux there's no prompt either: the cursor just waits.
+1. Put the admin password in an environment variable, so it never appears in a command or your shell history. sqlcmd reads it from `SQLCMDPASSWORD`. When you run the command, it waits for the SQL admin password. Paste it and press Enter. On Windows you see an asterisk for each character. On macOS and Linux nothing shows as you paste or type, and there's no prompt either: the cursor just waits.
 
    Windows (PowerShell):
 
@@ -329,8 +329,10 @@ The database firewall only lets in addresses you list. So far that's your own ma
    Windows (PowerShell):
 
    ```powershell
-   Compress-Archive -Path publish\* -DestinationPath publish.zip -Force
+   tar -a -c -f publish.zip -C publish .
    ```
+
+   Don't use `Compress-Archive` in Windows PowerShell 5.1: it writes backslashes in the zip's paths, which App Service on Linux can't unpack, so the deploy fails.
 
    macOS / Linux:
 
@@ -440,7 +442,7 @@ App Service encrypts app settings at rest, but anyone with enough access to the 
    npx @modelcontextprotocol/inspector --cli https://<app-host>/mcp --header "Authorization: Bearer $MCP_TOKEN" --method tools/call --tool-name get_dataset_info
    ```
 
-   `/health` should return `{"status":"ok"}`. The tool call should return 50 instruments, 295 accounts and the trade count, the same as on your machine. Without Node.js, skip the second command: the VS Code test at the end of the Entra guide proves the same thing.
+   `/health` should return `{"status":"ok"}`. The tool call should return 50 instruments, about 300 accounts and about 15,000 trades: the exact numbers are random and depend on the date you loaded the data. Without Node.js, skip the second command: the VS Code test at the end of the Entra guide proves the same thing.
 
    If the tool call fails, watch the server's log while you try again:
 

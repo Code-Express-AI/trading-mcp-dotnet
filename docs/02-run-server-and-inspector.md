@@ -46,7 +46,7 @@ In a second terminal, run:
 npx @modelcontextprotocol/inspector
 ```
 
-The first run downloads Inspector, then it opens in your browser. If the browser doesn't open, copy the address it prints, including any token in it.
+The first run asks "Ok to proceed? (y)": press Enter to download Inspector. It then opens in your browser. If the browser doesn't open, copy the address it prints, including any token in it.
 
 **Connect to the server:**
 
@@ -76,15 +76,29 @@ Each error is marked as an error and says what to do instead, so a model can cor
 
 ### Use the command line
 
-Inspector also has a command-line mode, which is handy for quick checks. Replace `<token>` with the `MCP_TOKEN` value:
+Inspector also has a command-line mode, which is handy for quick checks. First load the token from `.env`, from the repository root:
 
-```sh
-npx @modelcontextprotocol/inspector --cli http://localhost:5080/mcp --header "Authorization: Bearer <token>" --method tools/list
-npx @modelcontextprotocol/inspector --cli http://localhost:5080/mcp --header "Authorization: Bearer <token>" --method tools/call --tool-name get_top_movers --tool-arg count=3
-npx @modelcontextprotocol/inspector --cli http://localhost:5080/mcp --header "Authorization: Bearer <token>" --method tools/call --tool-name find_accounts --tool-arg name=a
+Windows (PowerShell):
+
+```powershell
+$token = ((Get-Content .env) -match '^MCP_TOKEN=') -replace '^MCP_TOKEN=', ''
 ```
 
-The last one shows a rejected call: `"isError": true` and the message the model would get. Leave out the `--header` option and Inspector reports that authentication is required, because the server refuses calls without a valid token.
+macOS / Linux:
+
+```sh
+token=$(grep '^MCP_TOKEN=' .env | cut -d= -f2-)
+```
+
+Then run:
+
+```sh
+npx @modelcontextprotocol/inspector --cli http://localhost:5080/mcp --header "Authorization: Bearer $token" --method tools/list
+npx @modelcontextprotocol/inspector --cli http://localhost:5080/mcp --header "Authorization: Bearer $token" --method tools/call --tool-name get_top_movers --tool-arg count=3
+npx @modelcontextprotocol/inspector --cli http://localhost:5080/mcp --header "Authorization: Bearer $token" --method tools/call --tool-name find_accounts --tool-arg name=a
+```
+
+On Windows, each command may first print a few `[mcp-inspector]` lines about the OS keychain: they're harmless, and the result follows. The last one shows a rejected call: `"isError": true` and the message the model would get. Leave out the `--header` option and Inspector reports that authentication is required, because the server refuses calls without a valid token.
 
 ## 3. Check the audit log
 
@@ -100,7 +114,7 @@ The stored procedures also write their own row for each call, whoever runs them,
 docker exec trading-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -C -U sa -P "<SA_PASSWORD>" -d TradingDemo -W -Q "SELECT TOP 10 OccurredAtUtc, Source, Caller, ToolName, Success FROM trading.AuditLog ORDER BY AuditId DESC"
 ```
 
-You can also query it from the VS Code SQL Server extension, as in [guide 1](01-docker-database.md#see-it-for-yourself). The rejected calls show `Invalid arguments: …` in the `Error` column. Calls that the server's own argument checks rejected never reached a procedure, so they only have a `server` row. These rows can never be changed or deleted, not even by `sa`: see [how the database is locked down](01-docker-database.md#how-the-database-is-locked-down).
+A lone `procedure` row with no caller is the server's startup check, logged each time the server starts. You can also query it from the VS Code SQL Server extension, as in [guide 1](01-docker-database.md#see-it-for-yourself). The rejected calls show `Invalid arguments: …` in the `Error` column. Calls that the server's own argument checks rejected never reached a procedure, so they only have a `server` row. These rows can never be changed or deleted, not even by `sa`: see [how the database is locked down](01-docker-database.md#how-the-database-is-locked-down).
 
 ## Configure the server with user-secrets
 
@@ -167,7 +181,7 @@ To go back to the `.env` token only, run `dotnet user-secrets clear --project Mc
 ## Troubleshooting
 
 - **"No bearer tokens are set":** `MCP_TOKEN` is missing from `.env`. Generate one as shown in [guide 1](01-docker-database.md#1-create-your-settings).
-- **`npx` isn't recognised after installing Node.js:** open a new terminal. In VS Code on Windows, a new terminal isn't enough: quit and reopen VS Code.
+- **`npx` isn't recognised after installing Node.js:** open a new terminal. In VS Code on Windows, a new terminal isn't enough: quit VS Code and reopen it from the Start menu, not with `code .` from a terminal that was already open.
 - **`npx` still won't run, or can't download Inspector** (common on work machines): Inspector is optional, so skip it and continue with [guide 3](03-copilot-or-claude-code.md).
 - **Inspector can't connect, or reports that authentication is required:** check the URL ends in `/mcp`, and that the header value is `Bearer ` followed by the token, exactly as it is in `.env` or user-secrets.
 - **Port 5080 is in use:** run `dotnet run --project McpServer --urls http://localhost:5081`, and use that port in Inspector and VS Code.

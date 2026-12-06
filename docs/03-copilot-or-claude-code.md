@@ -106,7 +106,7 @@ macOS / Linux (on Linux with bash, use `~/.bashrc` instead of `~/.zshrc`):
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 ```
 
-In VS Code on Windows, a new terminal isn't enough: quit and reopen VS Code. If `claude` still isn't found, see [Fix your PATH](https://code.claude.com/docs/en/troubleshoot-install#command-not-found-claude-after-installation).
+In VS Code on Windows, a new terminal isn't enough: quit VS Code and reopen it from the Start menu, not with `code .` from a terminal that was already open. If `claude` still isn't found, see [Fix your PATH](https://code.claude.com/docs/en/troubleshoot-install#command-not-found-claude-after-installation).
 
 If the server is running, stop it first with Ctrl+C. Otherwise Claude Code can keep using an old token. Then run this from the repository root, replacing `<token>` with the `MCP_TOKEN` value from `.env`:
 
@@ -116,7 +116,7 @@ claude mcp add --transport http trading http://localhost:5080/mcp --header "Auth
 
 This adds the server only for the folder you run it in, so run it from the repository root, not your home folder. The output should end with `[project: <path to the repository>]`. Claude Code stores it in `.claude.json` in your home folder, not in the repository. Don't add `--scope project`: that writes the server, token included, to `.mcp.json` in the repository, where it could be committed.
 
-Start the server again (`dotnet run --project McpServer`). Then start Claude Code with `claude`, run `/mcp`, and check that `trading` shows as connected. A session that was already running, in the terminal or the VS Code extension, won't see the new server, so start a new one. The VS Code extension can use the server too, as long as VS Code has the repository folder open. Then try the questions above, including the delete. Like Copilot, Claude Code asks you to approve each tool call before it runs.
+Start the server again (`dotnet run --project McpServer`). Then start Claude Code with `claude`, run `/mcp`, and check that `trading` shows as connected. A session that was already running, in the terminal or the VS Code extension, won't see the new server, so start a new one. The VS Code extension can use the server too, as long as VS Code has the repository folder open. Then try the questions above, including the delete. Depending on its permission mode, Claude Code either asks you to approve each tool call or runs it straight away. Shift+Tab switches between modes.
 
 To see which servers Claude Code has for this folder and whether each one connects, or to remove `trading` so you can add it again (for example with a different token), run these from the repository root. Stop the server before you remove and add `trading`, and start it again afterwards.
 

@@ -251,7 +251,7 @@ VS Code with GitHub Copilot reads MCP servers from `.copilot/mcp-config.json` in
 
    ![Trust and run MCP server trading-azure?](images/azure/vscode-02-trust.png)
 
-5. VS Code asks whether the server definition may sign in to Microsoft. Click **Allow**. (On macOS this is a small system dialog, shown here. Other systems show VS Code's own prompt.)
+5. VS Code asks whether the server definition may sign in to Microsoft. Click **Allow**. (On macOS and Windows this is a small system dialog, shown here on macOS.)
 
    ![The MCP server definition wants to authenticate to Microsoft: Allow](images/azure/vscode-03-allow.png)
 
@@ -263,7 +263,7 @@ VS Code with GitHub Copilot reads MCP servers from `.copilot/mcp-config.json` in
 
    ![Output: Discovered 8 tools](images/azure/vscode-05-tools-discovered.png)
 
-8. Open Copilot Chat in **Agent** mode and ask about the data. For example: "Using the trading-azure MCP server, find the accounts for Thompson." Copilot calls the tools and answers. The account numbers come back masked: Dynamic Data Masking hides them from `mcp_reader`.
+8. If the local `trading` server from guide 3 is running, stop it first (**MCP: List Servers** → **trading** → **Stop Server**): it has the same tools, and Copilot may use it instead. Open Copilot Chat in **Agent** mode and ask about the data. For example: "Using the trading-azure MCP server, find the accounts for Thompson." Copilot calls the tools and answers. The account numbers come back masked: Dynamic Data Masking hides them from `mcp_reader`.
 
    ![Copilot Chat lists four Thompson accounts, with masked account numbers](images/azure/vscode-06-copilot-answer.png)
 
@@ -272,7 +272,7 @@ VS Code with GitHub Copilot reads MCP servers from `.copilot/mcp-config.json` in
 Every tool call is recorded with who made it. Connect as the SQL admin and look at the newest rows:
 
 ```sh
-sqlcmd -S tcp:<sql-server>.database.windows.net,1433 -d TradingDemo -U tradingadmin -W -s " | " -Q "SELECT TOP 6 OccurredAtUtc, Source, ToolName, Caller, CallerKey, DatabaseUser, Success FROM trading.AuditLog ORDER BY AuditId DESC;"
+sqlcmd -S tcp:<sql-server>.database.windows.net,1433 -d TradingDemo -U tradingadmin -W -s "|" -Q "SELECT TOP 6 OccurredAtUtc, Source, ToolName, Caller, CallerKey, DatabaseUser, Success FROM trading.AuditLog ORDER BY AuditId DESC;"
 ```
 
 The rows come in pairs, one written by the server and one by the stored procedure. `Caller` shows your account and object ID (`you@example.com [oid:…]`), `CallerKey` your object ID, and `DatabaseUser` is `mcp_reader`. A lone `procedure` row with no caller is the server's startup check, logged each time the app restarts.
@@ -287,7 +287,7 @@ To call the server with a token from the command line, for example with MCP Insp
    az ad sp show --id 04b07795-8ddb-461a-bbee-02f9e1bf7b46 --query displayName -o tsv
    ```
 
-   It should print `Microsoft Azure CLI`.
+   It should print `Microsoft Azure CLI`. If it says the resource doesn't exist, your tenant has no record of the Azure CLI yet, and that's fine: go on to step 2.
 2. Add it as in section 6: **Expose an API** → **+ Add a client application**, client ID `04b07795-8ddb-461a-bbee-02f9e1bf7b46`, tick the scope, **Add application**.
 3. Get a token and call a tool. The token lasts about an hour, and it's a password while it lasts, so don't print it:
 
