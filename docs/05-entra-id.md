@@ -76,7 +76,7 @@ A scope is a permission a signed-in user can give a client. The server only acce
 
 3. Click **+ Add a scope**, and fill in:
    - **Scope name**: `mcp.read`.
-   - **Who can consent?**: **Admins only**. As the tenant's admin, you consent for everyone you assign in section 5, and nobody else can.
+   - **Who can consent?**: **Admins only**. Section 6 gives that consent for VS Code, so the people you assign in section 5 never see a prompt, and nobody else can consent.
    - **Admin consent display name**: `Read trading data`.
    - **Admin consent description**: `Read the synthetic trading data through the MCP server`.
    - **User consent display name** and **description**: the same again.
@@ -259,7 +259,7 @@ VS Code with GitHub Copilot reads MCP servers from `.copilot/mcp-config.json` in
 
    ![Choosing the account for trading-azure](images/azure/vscode-04-pick-account.png)
 
-7. Open the **Output** panel (**View** → **Output**) and choose **MCP: trading-azure** in its list. After a few seconds it says **Discovered 8 tools**. The warnings above it, about failing to fetch authorization server metadata, are harmless: VS Code tries two addresses before the one Entra uses.
+7. Open the **Output** panel (**View** → **Output**) and choose **MCP: trading-azure** in its list. After a few seconds it says **Discovered 8 tools**. The warnings above it, about failing to fetch authorization server metadata, are harmless as long as it then says **Discovered 8 tools**: VS Code tries two addresses before the one Entra uses.
 
    ![Output: Discovered 8 tools](images/azure/vscode-05-tools-discovered.png)
 
@@ -373,7 +373,7 @@ Setting `Auth:Mode` back to `StaticTokens` returns to the bearer-token mode of t
 | 401, log says audience invalid | The token was requested for a different resource. The scope must be `api://<api-client-id>/...`. |
 | 401, signature or key errors | Wrong `Entra__TenantId`, or the server can't reach `login.microsoftonline.com`. |
 | Sign-in fails with `AADSTS50105` | Your account isn't assigned to Trading MCP Server (section 5). |
-| VS Code asks for consent, or sign-in fails with a consent error | VS Code's client ID isn't under **Authorized client applications** (section 6). |
+| VS Code asks for consent, or sign-in fails with a consent error (`AADSTS65001`) | VS Code's client ID isn't under **Authorized client applications** (section 6). |
 | VS Code shows no tools from trading-azure | Look at **Output** → **MCP: trading-azure**. Check the URL ends in `/mcp`, then restart the server from **MCP: List Servers**. |
 | Tools work, but find no accounts, or report "Unknown accountKey" | Your object ID has no rows in `trading.CallerClient` (section 7). |
 | 403 with a valid token | The token has neither `scp` = `mcp.read` nor `roles` = `Mcp.Read.All`. For service clients, check admin consent was granted. |

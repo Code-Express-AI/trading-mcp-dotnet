@@ -14,7 +14,7 @@ You click **Create** on the web app's **Review + create** tab, and get:
 
 ![Create Web App fails: Current Limit (F1 App Service instances): 0](images/azure/fix-01-quota-error.png)
 
-The subscription isn't allowed any App Service plans in that region, not even free ones. On a new free-trial subscription, that's every region.
+The subscription isn't allowed any App Service plans in that region, not even free ones. When we checked in December 2026, a new free-trial subscription had none in any region.
 
 ### 1. Check whether your subscription is a free trial
 
@@ -51,7 +51,7 @@ Upgrading doesn't give every region quota straight away. To see which regions ha
 3. Look at two rows for each region: **F1 VMs** and **Total Regional VMs** (type `total` in the search box to find the second). You need a region where **both** have a limit above 0. A region with F1 at `0 of 30` but Total Regional VMs at `0 of 0` still fails, even though the banner calls the total "informational only".
 4. Go back to the web app's **Basics** tab, change **Region** to one with quota, create a new Linux plan there (the plan's region must match), and set **Pricing plan** back to **Free F1 (1 GB memory)**: changing the region switches it to a paid plan. Then create the web app again, after checking that **Review + create** says **Free sku**. The web app and the database don't have to be in the same region.
 
-On 5 December 2026, on a newly upgraded subscription, we found Total Regional VMs above 0 in West Europe, Sweden Central, UK West, Poland Central, Spain Central, Italy North, Austria East, Belgium Central and Denmark East. France Central, North Europe, Germany West Central, UK South, Switzerland North and Norway East were still at 0. Sweden Central worked. Your subscription may differ, so check rather than rely on this list.
+For example, when we checked in December 2026, a newly upgraded subscription had quota in Sweden Central but none in France Central. That changes over time and from one subscription to the next: the Quotas page is the source of truth.
 
 ### Asking for more quota
 
@@ -65,7 +65,7 @@ You can click the pencil under **Request adjustment** and ask for a higher limit
 
 ![Create Web App fails: the selected region is currently not accepting new customers](images/azure/fix-06-region-not-accepting.png)
 
-Some regions are full for new subscriptions, even when the Quotas page shows a limit. Pick another region with quota (see above) and try again. We hit this in West Europe.
+Some regions are full for new subscriptions, even when the Quotas page shows a limit. Pick another region with quota (see above) and try again. We hit this in West Europe in December 2026.
 
 ## A firewall rule doesn't save
 
