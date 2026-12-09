@@ -29,7 +29,7 @@ The screens below are in the Azure portal. The Entra admin centre (entra.microso
 
 - [1. Register the MCP server with Entra ID](#1-register-the-mcp-server-with-entra-id)
 - [2. Expose the mcp.read scope](#2-expose-the-mcpread-scope)
-- [3. Add an app role for service callers](#3-add-an-app-role-for-service-callers)
+- [3. Add an app role for service callers (optional)](#3-add-an-app-role-for-service-callers-optional)
 - [4. Ask for version 2 tokens](#4-ask-for-version-2-tokens)
 - [5. Decide who can sign in](#5-decide-who-can-sign-in)
 - [6. Let VS Code sign in](#6-let-vs-code-sign-in)
@@ -45,6 +45,7 @@ The screens below are in the Azure portal. The Entra admin centre (entra.microso
 - [Production notes](#production-notes)
 - [Clean up](#clean-up)
 - [Give another person access](#give-another-person-access)
+- [App registrations and enterprise applications](#app-registrations-and-enterprise-applications)
 
 ## 1. Register the MCP server with Entra ID
 
@@ -88,9 +89,9 @@ A scope is a permission a signed-in user can give a client. The server only acce
 
    ![The mcp.read scope, defined and enabled](images/azure/entra-06-scope-added.png)
 
-## 3. Add an app role for service callers
+## 3. Add an app role for service callers (optional)
 
-Services that call the server without a signed-in user, such as a scheduled job, can't use a scope. They get an app role instead. VS Code doesn't need this, but the server accepts either, so we set it up now.
+Services that call the server without a signed-in user, such as a scheduled job or an AI agent with its own identity, can't use a scope. They get an app role instead. VS Code doesn't need this. If you won't have service callers, skip to section 4.
 
 1. In the left menu, click **App roles**, then **+ Create app role**, and fill in:
    - **Display name**: `Mcp.Read.All`.
@@ -310,7 +311,7 @@ To call the server with a token from the command line, for example with MCP Insp
 
 ## Service clients (no signed-in user)
 
-A service, such as a scheduled job, gets a token with the client credentials flow and the `Mcp.Read.All` app role from section 3:
+A service, such as a scheduled job, gets a token with the client credentials flow and the `Mcp.Read.All` app role from section 3. If you skipped section 3, do it first.
 
 1. Register a second app, for example `Trading MCP Client (daemon)`.
 2. Under **Certificates & secrets**, add a client secret (use a certificate in production).
@@ -418,6 +419,24 @@ sqlcmd -S tcp:<sql-server>.database.windows.net,1433 -d TradingDemo -U tradingad
 ```
 
 They then connect VS Code as in section 9 and sign in as `newuser@mycompany.com`, with no consent prompt, because you consented for everyone you assign. Copilot finds the Thompson accounts for them, and no other clients. To take access away, remove their assignment under **Users and groups**, which stops them signing in, then delete their rows with `DELETE FROM trading.CallerClient WHERE CallerKey = N'<object-id>';`.
+
+## App registrations and enterprise applications
+
+The portal shows Trading MCP Server in two places, and they're two halves of one app:
+
+| | App registration | Enterprise application |
+|---|---|---|
+| What it is | The app's **definition**, the blueprint | The app's **presence in a tenant**, the installed copy |
+| Entra's name for it | Application object | Service principal |
+| Holds | Client ID, scopes (`mcp.read`), app roles, manifest (`requestedAccessTokenVersion`), secrets, authorized client applications | Who may use it (**Assignment required?**, users and groups), consents granted, sign-in logs |
+| How many | One, in the tenant that owns the app | One in every tenant that uses the app |
+| In this guide | Sections 1 to 4, and 6 | Section 5 |
+
+If you think in code, the app registration is the class and the enterprise application is the instance in your tenant.
+
+When we registered the app in section 1, Entra created both. Microsoft's own apps are different: VS Code and the Azure CLI are registered in Microsoft's tenant, and yours holds only their enterprise applications. That's why the command-line test looks up the Azure CLI with `az ad sp show` (`sp` for service principal), and why you won't find it under App registrations.
+
+In short: the app registration says what the app is, and the enterprise application says who in this tenant can use it.
 
 [^clients]: **Well-known client IDs.** Microsoft's own tools sign in to Entra with fixed client IDs, the same in every tenant. These are the ones you're most likely to add under **Authorized client applications**:
 
