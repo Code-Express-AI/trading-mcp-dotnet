@@ -2,9 +2,9 @@
 
 This guide follows on from [guide 4](04-azure-deployment.md): the server runs on Azure App Service and the data is in Azure SQL. Here we replace the shared token with sign-in through **Microsoft Entra ID**, and finish with VS Code signing you in with your Microsoft account and Copilot answering from the Azure database. The portal changes from time to time, so if a label has moved, look for the nearest match.
 
-No Entra experience needed: a **tenant** is your organisation's directory of users and apps, and every Azure account comes with one.
+No Entra experience needed. A **tenant** is your organisation's directory of users and apps. Every Azure account comes with a tenant, so you already have one. You need to be an admin in the tenant. If you created your Azure account yourself, you are. With a work account, your company may not let you register apps or grant consent: use your own Azure account, or ask your Entra admin.
 
-The server acts as an OAuth 2.0 **resource server**: it never issues tokens, it only checks tokens that Entra issues. You register the server with Entra as an API, say who may use it, then let a client (VS Code) get tokens for it.
+The server acts as an OAuth 2.0 **resource server**: it never issues tokens, it only checks tokens that Entra issues. You register the server with Entra as an API, say who may use it, then let a client get tokens for it. In our case, VS Code signs you in to Entra and gets a token, which the server checks on every request. The [optional test](#optional-test-from-the-command-line) near the end of this guide does the same from the command line, with the Azure CLI.
 
 How a request works:
 
