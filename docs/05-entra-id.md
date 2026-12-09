@@ -50,6 +50,8 @@ The screens below are in the Azure portal. The Entra admin centre (entra.microso
 
 ## 1. Register the MCP server with Entra ID
 
+This registers the server as an API. Entra never needs the web app's address ([why not?](#why-the-web-app-isnt-registered-with-entra)).
+
 1. In the portal's top search bar, type `app regis` and click **App registrations**.
 
    ![Searching the portal for App registrations](images/azure/entra-01-search.png)
@@ -120,7 +122,7 @@ If the portal no longer lets you edit the manifest, set `api.requestedAccessToke
 
 ## 5. Decide who can sign in
 
-By default, anyone in your tenant, including guests, can get a token for the API. We turn that off and allow only the people we assign.
+By default, anyone in your tenant, including guests, can get a token for the API. We turn that off and allow only the people we assign. This setting is under **Enterprise applications**, not **App registrations** ([why two places?](#app-registrations-and-enterprise-applications)).
 
 1. Search the portal for `Enterprise applications` and open it. Click **Trading MCP Server**.
 
@@ -192,6 +194,8 @@ So `trading.CallerClient` is what links the person who signed in to the clients 
 Loading the data again with `--reset` deletes these rows, so run this again afterwards. The `local`, `copilot`, `claude` and `inspector` rows from the data generator are for static tokens and do nothing in Entra mode.
 
 ## 8. Switch the web app to Entra
+
+Entra sign-in still ends in a bearer token, sent in the same `Authorization: Bearer` header as the static token from guide 4. What changes is where the token comes from. Instead of one shared string that you made, each person gets their own token from Entra when they sign in: signed, valid for about an hour, and carrying who they are. The server stops comparing a string and starts checking Entra's signature and the token's claims.[^bearer]
 
 1. Set the web app to Entra mode, with your tenant ID and the API's client ID:[^switch-back]
 
@@ -462,3 +466,13 @@ App Service also has a built-in **Authentication** setting, often called Easy Au
 [^scope-check]: **Where the server checks the scope.** In [`EntraAuthExtensions.cs`](../McpServer/Auth/EntraAuthExtensions.cs), in two stages. First the JWT bearer handler checks the token's signature, issuer, audience and expiry. A token that fails any of them gets 401. Then the `McpRead` authorization policy calls `HasScopeOrRole`. It splits the `scp` claim on spaces, because Entra puts all of a user's scopes in one string, and looks for `mcp.read`. For service clients it looks for `Mcp.Read.All` in the `roles` claim instead. Both comparisons ignore case. A valid token with neither gets 403. `McpServerApplication.cs` applies the policy to the `/mcp` endpoint with `RequireAuthorization`. The names come from the `Entra:RequiredScope` and `Entra:RequiredRole` settings, which default to `mcp.read` and `Mcp.Read.All`.
 
 [^token-version]: **Version 1 and version 2 tokens.** Entra issues two token formats. The version doesn't depend on how the client signs in, but on this setting in the API's manifest: with `null`, Entra issues version 1 tokens. The two are equally secure: both are signed the same way, and the server checks them the same way. They differ in format. A version 2 token has the issuer `https://login.microsoftonline.com/<tenant-id>/v2.0`, the API's client ID as its audience, and fewer claims, so less personal information travels with each request. Microsoft recommends version 2 for new apps. The server expects the version 2 issuer, so a version 1 token gets 401 with "issuer invalid" in the log (see [Troubleshooting](#troubleshooting)).
+
+[^bearer]: **Static tokens and Entra tokens.** Both travel in the same `Authorization: Bearer` header. Only the token changes:
+
+    | | Static token (guide 4) | Entra token (this guide) |
+    |---|---|---|
+    | Who makes it | You, once | Entra, every time someone signs in |
+    | What it is | A random string | A signed JWT that says who you are (`oid`), which API it's for (`aud`) and what you may do (`scp`) |
+    | Shared? | Yes, everyone uses the same one | No, one per person |
+    | Lifetime | Until you delete it | About an hour, then the client gets a new one |
+    | How the server checks it | Compares the string | Checks Entra's signature, then the claims |
