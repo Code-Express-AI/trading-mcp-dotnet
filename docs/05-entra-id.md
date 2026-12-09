@@ -46,6 +46,7 @@ The screens below are in the Azure portal. The Entra admin centre (entra.microso
 - [Clean up](#clean-up)
 - [Give another person access](#give-another-person-access)
 - [App registrations and enterprise applications](#app-registrations-and-enterprise-applications)
+- [Why the web app isn't registered with Entra](#why-the-web-app-isnt-registered-with-entra)
 
 ## 1. Register the MCP server with Entra ID
 
@@ -437,6 +438,14 @@ If you think in code, the app registration is the class and the enterprise appli
 When we registered the app in section 1, Entra created both. Microsoft's own apps are different: VS Code and the Azure CLI are registered in Microsoft's tenant, and yours holds only their enterprise applications. That's why the command-line test looks up the Azure CLI with `az ad sp show` (`sp` for service principal), and why you won't find it under App registrations.
 
 In short: the app registration says what the app is, and the enterprise application says who in this tenant can use it.
+
+## Why the web app isn't registered with Entra
+
+Section 1 registers the server as an API, not the web app. The registration holds no address, and Entra never learns that the web app exists. The link runs the other way: in section 8, `Entra__TenantId` and `Entra__ClientId` tell the server to accept only tokens that this tenant issued for this API. The server checks each token itself, in [`EntraAuthExtensions.cs`](../McpServer/Auth/EntraAuthExtensions.cs), so the same registration works wherever the server runs, including on your own machine (see [Testing Entra on your own machine](#testing-entra-on-your-own-machine)).
+
+Clients find Entra through the server. A request without a token gets a 401 that points to `/.well-known/oauth-protected-resource/mcp`, which names your tenant and the `mcp.read` scope.
+
+App Service also has a built-in **Authentication** setting, often called Easy Auth, which registers the web app with Entra and checks sign-ins before requests reach your code. We leave it off, so the checks stay in C# where you can read and test them, and the same code runs locally and on Azure.
 
 [^clients]: **Well-known client IDs.** Microsoft's own tools sign in to Entra with fixed client IDs, the same in every tenant. These are the ones you're most likely to add under **Authorized client applications**:
 
