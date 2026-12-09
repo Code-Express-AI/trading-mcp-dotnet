@@ -2,7 +2,7 @@
 
 This guide follows on from [guide 4](04-azure-deployment.md): the server runs on Azure App Service and the data is in Azure SQL. Here we replace the shared token with sign-in through **Microsoft Entra ID**, and finish with VS Code signing you in with your Microsoft account and Copilot answering from the Azure database. The portal changes from time to time, so if a label has moved, look for the nearest match.
 
-No Entra experience needed. A **tenant** is your organisation's directory of users and apps. Every Azure account comes with a tenant, so you already have one. You need to be an admin in the tenant. If you created your Azure account yourself, you are. With a work account, your company may not let you register apps or grant consent: use your own Azure account, or ask your Entra admin.
+No Entra experience needed. A **tenant** is your organisation's directory of users and apps. Every Azure account comes with a tenant, so you already have one. You need to be an admin in the tenant. If you created your Azure account yourself, you are. With a work account, your company may not let you register apps or grant consent: use your own personal Azure account, or ask your Entra admin.
 
 The server acts as an OAuth 2.0 **resource server**: it never issues tokens, it only checks tokens that Entra issues. You register the server with Entra as an API, say who may use it, then let a client get tokens for it. In our case, VS Code signs you in to Entra and gets a token, which the server checks on every request. The [optional test](#optional-test-from-the-command-line) near the end of this guide does the same from the command line, with the Azure CLI.
 
@@ -67,7 +67,7 @@ The screens below are in the Azure portal. The Entra admin centre (entra.microso
 
 ## 2. Expose the mcp.read scope
 
-A scope is a permission a signed-in user can give a client. The server only accepts user tokens that carry `mcp.read`.
+A scope is a permission a signed-in user can give a client. The server only accepts user tokens that carry `mcp.read`.[^scope-check]
 
 1. In the left menu, click **Manage** → **Expose an API**.
 2. Next to **Application ID URI**, click **Add**, keep the suggested `api://<api-client-id>` and click **Save**.
@@ -430,3 +430,5 @@ They then connect VS Code as in section 9 and sign in as `newuser@mycompany.com`
     Add only the clients you use. Each one you add can get a token for the server for any assigned user, without a consent prompt. Before adding an ID, check which app it is with `az ad sp show --id <client-id> --query displayName -o tsv`.
 
 [^switch-back]: **Switching back to the static token.** Set `Auth__Mode=StaticTokens` and add a `local` token again (make one as in [guide 4](04-azure-deployment.md#6-configure-the-web-app-and-test-it), step 2), in one command: `az webapp config appsettings set --resource-group <resource-group> --name <web-app> --output none --settings "Auth__Mode=StaticTokens" "Mcp__Tokens__local=<token>"`. The server won't start in static mode without a token, and its log says so. The Entra settings can stay: static mode ignores them, so switching back to Entra later only needs `Auth__Mode=Entra`. Then delete the token again, as in guide 4, section 6, step 7.
+
+[^scope-check]: **Where the server checks the scope.** In [`EntraAuthExtensions.cs`](../McpServer/Auth/EntraAuthExtensions.cs), in two stages. First the JWT bearer handler checks the token's signature, issuer, audience and expiry. A token that fails any of them gets 401. Then the `McpRead` authorization policy calls `HasScopeOrRole`. It splits the `scp` claim on spaces, because Entra puts all of a user's scopes in one string, and looks for `mcp.read`. For service clients it looks for `Mcp.Read.All` in the `roles` claim instead. Both comparisons ignore case. A valid token with neither gets 403. `McpServerApplication.cs` applies the policy to the `/mcp` endpoint with `RequireAuthorization`. The names come from the `Entra:RequiredScope` and `Entra:RequiredRole` settings, which default to `mcp.read` and `Mcp.Read.All`.
