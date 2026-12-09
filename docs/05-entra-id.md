@@ -375,10 +375,25 @@ Setting `Auth:Mode` back to `StaticTokens` returns to the bearer-token mode of t
 | Sign-in fails with `AADSTS50105` | Your account isn't assigned to Trading MCP Server (section 5). |
 | VS Code asks for consent, or sign-in fails with a consent error (`AADSTS65001`) | VS Code's client ID isn't under **Authorized client applications** (section 6). |
 | VS Code shows no tools from trading-azure | Look at **Output** → **MCP: trading-azure**. Check the URL ends in `/mcp`, then restart the server from **MCP: List Servers**. |
+| VS Code never asks you to sign in, and **Output** says the server "requires authentication" or the connection timed out | trading-azure isn't allowed to use your Microsoft account. See [VS Code doesn't offer to sign in](#vs-code-doesnt-offer-to-sign-in). |
 | Tools work, but find no accounts, or report "Unknown accountKey" | Your object ID has no rows in `trading.CallerClient` (section 7). |
 | 403 with a valid token | The token has neither `scp` = `mcp.read` nor `roles` = `Mcp.Read.All`. For service clients, check admin consent was granted. |
 | The portal refuses the app role with "It contains duplicate value" | The role value clashes with the scope, ignoring case. Use `Mcp.Read.All` (section 3). |
 | Works with a token from the command line, but not in a client | The client can't complete OAuth discovery or registration. See "What works today". |
+
+### VS Code doesn't offer to sign in
+
+VS Code remembers which MCP servers may use your Microsoft account. If the **Allow** dialog from section 9 was closed, or you've connected to the server before, VS Code may not ask again, and **MCP: List Servers** offers only **Start**, **Stop** and **Disable**.
+
+1. Click the **Accounts** icon (bottom left), then your Microsoft account, then **Manage Trusted MCP Servers**.
+
+   ![Accounts menu: Manage Trusted MCP Servers](images/azure/vscode-07-trusted-servers-menu.png)
+
+2. Tick **trading-azure** and click **OK**. If it's listed more than once, tick each one.
+
+   ![Manage Trusted MCP Servers with trading-azure ticked](images/azure/vscode-08-trusted-servers.png)
+
+3. Run **MCP: List Servers**, pick **trading-azure** and choose **Restart Server**. **Output** → **MCP: trading-azure** should say **Discovered 8 tools**.
 
 ## Production notes
 
