@@ -109,6 +109,30 @@ echo ${#SQLCMDPASSWORD}
 
 If the length is wrong, set the variable again. When copying a password, select it all: double-clicking selects only part of a password that contains symbols. Still failing? Reset the admin password on the SQL server's **Overview** page.
 
+## The web app says "403 Site Disabled" or "This web app is stopped"
+
+The Free F1 plan gives the web app 60 minutes of CPU time a day. When they're used up, Azure stops the app until the quota resets at 00:00 UTC. Check:
+
+```sh
+az webapp show --resource-group <resource-group> --name <web-app> --query "{state:state, usage:usageState}" -o table
+```
+
+`Exceeded` under usage means the day's quota has run out.
+
+The usual cause is a server that stops at startup. If a setting is empty or wrong, such as the token or the `mcp_reader` password, the server stops with an error, App Service starts it again, and every restart uses CPU time. That can use up the whole day's quota in minutes, and again just after the reset.
+
+So fix the settings before the quota resets:
+
+1. Check the lengths of `MCP_READER_PASSWORD` and `MCP_TOKEN` in your terminal, as in [guide 4, section 6, step 2](04-azure-deployment.md#6-configure-the-web-app-and-test-it). Set any that are empty.
+2. Run steps 3 and 5 of that section again.
+3. After the reset, watch the log while the app starts. The server's startup error names anything still wrong:
+
+   ```sh
+   az webapp log tail --resource-group <resource-group> --name <web-app>
+   ```
+
+If you can't wait for the reset, move the app to a paid plan for a few hours: open the web app, then **Scale up (App Service plan)**, and choose **Basic B1**. B1 has no CPU quota but charges by the hour, so switch back to **Free F1** as soon as you're done.
+
 ## Empty DefaultResourceGroup groups appear
 
 Each attempt to create the web app can leave an empty resource group behind, named `DefaultResourceGroup-` and a region code, such as `DefaultResourceGroup-PAR` for France Central. List your groups:

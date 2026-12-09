@@ -352,7 +352,7 @@ The database firewall only lets in addresses you list. So far that's your own ma
    az webapp deploy --resource-group <resource-group> --name <web-app> --src-path publish.zip --type zip
    ```
 
-   The server needs its settings (section 6) before it can start, so for now you may see "Starting the site..." repeat. That's expected: the files are deployed. Press Ctrl+C if it keeps going.
+   The server needs its settings (section 6) before it can start, so for now you may see "Starting the site..." repeat. That's expected: the files are deployed. Press Ctrl+C if it keeps going. Go straight on to section 6: until its settings are in, the app keeps restarting, and each restart uses some of the free plan's daily CPU quota.
 
 To deploy a new version later, delete the `publish` folder and `publish.zip`, so no stale files get into the zip, then run steps 1, 2 and 4 again. The output ends with `"status": "RuntimeSuccessful"` when the new version has started.
 
@@ -393,6 +393,23 @@ App Service encrypts app settings at rest, but anyone with enough access to the 
    export MCP_TOKEN=$(openssl rand -hex 32)
    ```
 
+   Check that both variables are set in this terminal. These commands show each one's length, not its value:
+
+   Windows (PowerShell):
+
+   ```powershell
+   $env:MCP_READER_PASSWORD.Length
+   $env:MCP_TOKEN.Length
+   ```
+
+   macOS / Linux:
+
+   ```sh
+   echo ${#MCP_READER_PASSWORD} ${#MCP_TOKEN}
+   ```
+
+   The token should be 64. If either length is 0, set that variable again before step 3. The server stops at startup if a setting is empty, App Service restarts it again and again, and on the free plan that soon uses up the day's CPU quota (see [Azure troubleshooting](azure-troubleshooting.md#the-web-app-says-403-site-disabled-or-this-web-app-is-stopped)).
+
 3. Set the app settings. `--output none` matters: without it, `az` prints every setting, password included. Replace `<sql-server>`, `<app-host>` and the other names:
 
    Windows (PowerShell):
@@ -418,13 +435,13 @@ App Service encrypts app settings at rest, but anyone with enough access to the 
    az webapp config set --resource-group <resource-group> --name <web-app> --min-tls-version 1.2 --output none
    ```
 
-5. Check the setting names (no values are shown):
+5. Check the settings. This shows each one's name and length, not its value:
 
    ```sh
-   az webapp config appsettings list --resource-group <resource-group> --name <web-app> --query "[].name" -o tsv
+   az webapp config appsettings list --resource-group <resource-group> --name <web-app> --query "[].{name:name, length:length(value)}" -o table
    ```
 
-   You should see `ConnectionStrings__Trading`, `Mcp__Tokens__local` and `AllowedHosts`.
+   You should see `ConnectionStrings__Trading`, `Mcp__Tokens__local` with a length of 64, and `AllowedHosts`. A length of 0 means the variable was empty when you ran step 3: set it again and repeat step 3.
 
 6. Test it. The app restarts after a settings change, and the free plan and the serverless database both wake slowly, so the first request can take a minute.
 
