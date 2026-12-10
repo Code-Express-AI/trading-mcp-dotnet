@@ -197,7 +197,7 @@ Loading the data again with `--reset` deletes these rows, so run this again afte
 
 Entra sign-in still ends in a bearer token, sent in the same `Authorization: Bearer` header as the static token from guide 4. What changes is where the token comes from. Instead of one shared string that you made, each person gets their own token from Entra when they sign in: signed, valid for about an hour, and carrying who they are. The server stops comparing a string and starts checking Entra's signature and the token's claims.[^bearer]
 
-1. Set the web app to Entra mode, with your tenant ID and the API's client ID:[^switch-back]
+1. Set the web app to Entra mode, with your tenant ID and the API's client ID (the **Application (client) ID** on the app registration's **Overview**, from [section 1](#1-register-the-mcp-server-with-entra-id)):[^switch-back]
 
    ```sh
    az webapp config appsettings set --resource-group <resource-group> --name <web-app> --output none --settings "Auth__Mode=Entra" "Entra__TenantId=<tenant-id>" "Entra__ClientId=<api-client-id>"
