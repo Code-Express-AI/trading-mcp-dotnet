@@ -12,6 +12,7 @@
     <!-- Versions are a safe baseline; run `dotnet add package <name>` to pick up the latest. -->
     <PackageReference Include="Bogus" Version="35.6.5" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
