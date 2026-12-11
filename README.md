@@ -116,8 +116,9 @@ Next, test the tools with MCP Inspector in [guide 2](docs/02-run-server-and-insp
 | 4 | [MCP tools in C#: the server's code, named tokens, and why I didn't use SQL MCP Server](https://youtu.be/K-cdgviUePM) | [Architecture](#architecture) |
 | 5 | [Securing the server: the request checks in code, what my review caught, and the lethal trifecta](https://youtu.be/YniPEo3axi0) | [Security design](#security-design) |
 | 6 | [Deploy the MCP server to Azure securely, on the free tier](https://youtu.be/GnYsFlmECE8) | [Guide 4](docs/04-azure-deployment.md) |
+| 7 | [Entra ID security for the MCP server on Azure](https://youtu.be/alQYFXMi1cI) | [Guide 5](docs/05-entra-id.md) |
 
-The guides for [signing in with Entra ID](docs/05-entra-id.md) and [running with a local model](docs/06-local-llm.md) are already here. Videos for them may follow, depending on viewer demand.
+The guide for [running with a local model](docs/06-local-llm.md) is already here. A video for it may follow, depending on viewer demand.
 
 ## Architecture
 
