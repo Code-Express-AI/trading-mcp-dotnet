@@ -10,7 +10,7 @@ What v2 changes, step by step. The code from v1 is tagged [`v1-videos-1-7`](http
 | 2 | Upgrade to SQL Server 2025 | ☑ | ☑ |
 | 3 | RAG for KYC notes | ☑ | ☑ |
 | 4 | Skill for adding tools | ☑ | ☐ |
-| 5 | Short installation | ☑ | ☐ |
+| 5 | Short installation | ☑ | ☑ |
 | 6 | Tools per role | ☑ | ☐ |
 | 7 | Correlation IDs | ☑ pending testing | ☐ |
 | 8 | Alerting | ☑ | ☐ |
