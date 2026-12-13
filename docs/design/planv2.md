@@ -4,26 +4,26 @@ What v2 changes, step by step. The code from v1 is tagged [`v1-videos-1-7`](http
 
 ## Summary
 
-| # | Step | Signed off |
-|---|------|------------|
-| 1 | Upgrade to .NET 11 | ☑ |
-| 2 | Upgrade to SQL Server 2025 | ☑ |
-| 3 | RAG for KYC notes | ☑ |
-| 4 | Skill for adding tools | ☑ |
-| 5 | Short installation | ☑ |
-| 6 | Tools per role | ☑ |
-| 7 | Correlation IDs | ☑ pending testing |
-| 8 | Alerting | ☑ |
-| 9 | Azure: managed identity and network rules | ☑ |
-| 10 | Code scanning findings and `SECURITY.md` | ☑ |
-| 11 | Clients in the audit log | ☑ |
-| 12 | Docs and README | ☑ |
-| 13 | Example branches | ☑ |
+| # | Step | Signed off | Complete |
+|---|------|------------|----------|
+| 1 | Upgrade to .NET 11 | ☑ | ☑ |
+| 2 | Upgrade to SQL Server 2025 | ☑ | ☑ |
+| 3 | RAG for KYC notes | ☑ | ☐ |
+| 4 | Skill for adding tools | ☑ | ☐ |
+| 5 | Short installation | ☑ | ☐ |
+| 6 | Tools per role | ☑ | ☐ |
+| 7 | Correlation IDs | ☑ pending testing | ☐ |
+| 8 | Alerting | ☑ | ☐ |
+| 9 | Azure: managed identity and network rules | ☑ | ☐ |
+| 10 | Code scanning findings and `SECURITY.md` | ☑ | ☐ |
+| 11 | Clients in the audit log | ☑ | ☐ |
+| 12 | Docs and README | ☑ | ☐ |
+| 13 | Example branches | ☑ | ☐ |
 
 ## Steps
 
 1. Upgrade to .NET 11, with every package on its latest version and all security patches, and test locally. Update the comment in `.github/dependabot.yml` to say .NET 11. The rule itself stays: it blocks major updates, so it now holds the packages on .NET 11.
-2. Upgrade to SQL Server 2025 and test locally. The Docker image in `docker-compose.yml` changes from `2022-latest` to `2025-latest` (in two places), and CI picks it up from there. Azure SQL needs no change: it already has the `VECTOR` type.
+2. Upgrade to SQL Server 2025 and test locally. The Docker image in `docker-compose.yml` changes from `2022-latest` to `2025-latest` (in two places), and CI picks it up from there. Azure SQL needs no change: it already has the `VECTOR` type. The data volume is renamed `sqlserver-2025-data`: SQL Server 2025 upgrades database files the first time it opens them, and SQL Server 2022 can't open them after that, so v1 and v2 each keep their own data.
 3. Add RAG support for KYC notes. Still open: how .NET runs the model (probably ONNX Runtime).
 
    Embeddings use the same free model as insurance-mcp-python, `sentence-transformers/all-MiniLM-L6-v2` from Hugging Face, run on the user's machine. It turns text into 384 numbers, and reads at most 256 tokens (about 190 words); anything longer is cut off. The KYC notes are written short enough that each one is a single chunk, so they need no chunking.

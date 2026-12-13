@@ -11,7 +11,7 @@ name: trading-mcp
 
 services:
   sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: mcr.microsoft.com/mssql/server:2025-latest
     # SQL Server only ships x64 images. On Apple Silicon, Docker Desktop runs it under Rosetta automatically,
     # and naming the platform stops Docker warning about the mismatch.
     platform: linux/amd64
@@ -24,7 +24,7 @@ services:
     ports:
       - "1433:1433"
     volumes:
-      - sqlserver-data:/var/opt/mssql
+      - sqlserver-2025-data:/var/opt/mssql
     healthcheck:
       # $$ stops Compose substituting the variable; the shell inside the container expands it.
       test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
@@ -35,7 +35,7 @@ services:
 
   # One-shot job: runs the SQL scripts, then exits. Only starts when asked (profile "init").
   db-init:
-    image: mcr.microsoft.com/mssql/server:2022-latest   # same image, used only for its sqlcmd tool
+    image: mcr.microsoft.com/mssql/server:2025-latest   # same image, used only for its sqlcmd tool
     platform: linux/amd64
     profiles: ["init"]
     depends_on:
@@ -51,4 +51,4 @@ services:
       - ./docker:/init:ro
 
 volumes:
-  sqlserver-data:
+  sqlserver-2025-data:
