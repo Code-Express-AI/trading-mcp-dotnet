@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using TradingMcp.Auth;
 using TradingMcp.Repository;
 
 namespace XTests.Integration;
@@ -26,13 +27,16 @@ internal static class IntegrationDatabase
 
     public static string ReaderConnectionString => ReaderConnectionStringFor(DatabaseName);
 
-    // The repository as the server builds it for a static token with this name: "local" is the token from .env,
-    // which sees every client. Pass null for a caller with no identity.
-    public static TradingRepository RepositoryFor(string? tokenName, string? connectionString = null)
+    // The repository as the server builds it for a static token with this name and role. "local" (the token from .env)
+    // and "compliance" are Compliance, and see every client; any other name is a Trader unless a role is given.
+    // Pass null for a caller with no identity.
+    public static TradingRepository RepositoryFor(string? tokenName, string? connectionString = null, string? role = null)
     {
+        role ??= tokenName is "local" or "compliance" ? CallerRoles.Compliance : CallerRoles.Trader;
         var user = tokenName is null
             ? null
-            : new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, tokenName)], authenticationType: "Bearer"));
+            : new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim(ClaimTypes.Name, tokenName), new Claim(ClaimTypes.Role, role)], authenticationType: "Bearer"));
         var connection = connectionString ?? ReaderConnectionString;
         return new TradingRepository(() => new SqlConnection(connection), () => user);
     }

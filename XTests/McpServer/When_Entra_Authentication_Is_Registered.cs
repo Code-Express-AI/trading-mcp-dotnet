@@ -18,8 +18,9 @@ public class When_Entra_Authentication_Is_Registered
         new ServiceCollection().AddLogging().AddEntraAuth(CreateConfiguration()).BuildServiceProvider()
             .GetRequiredService<IAuthorizationService>();
 
+    // As the JWT bearer handler builds it: Entra puts app roles in the "roles" claim (RoleClaimType = "roles").
     private static ClaimsPrincipal CreateAuthenticatedUser(params Claim[] claims) =>
-        new(new ClaimsIdentity(claims, authenticationType: "Test"));
+        new(new ClaimsIdentity(claims, authenticationType: "Test", nameType: "preferred_username", roleType: "roles"));
 
     private static async Task<bool> IsAuthorized(ClaimsPrincipal user) =>
         (await CreateAuthorizationService().AuthorizeAsync(user, resource: null, EntraAuthExtensions.ReadPolicy)).Succeeded;
@@ -37,10 +38,12 @@ public class When_Entra_Authentication_Is_Registered
     }
 
     [Fact]
-    public async Task it_should_authorize_users_with_the_required_scope_or_application_role()
+    public async Task it_should_authorize_users_with_the_required_scope_or_a_trading_role()
     {
         Assert.True(await IsAuthorized(CreateAuthenticatedUser(new Claim("scp", "openid mcp.read profile"))));
-        Assert.True(await IsAuthorized(CreateAuthenticatedUser(new Claim("roles", "MCP.READ.ALL"))));
+        Assert.True(await IsAuthorized(CreateAuthenticatedUser(new Claim("roles", "Trader"))));
+        Assert.True(await IsAuthorized(CreateAuthenticatedUser(new Claim("roles", "Compliance"))));
+        Assert.False(await IsAuthorized(CreateAuthenticatedUser(new Claim("roles", "Mcp.Read.All"))));
         Assert.False(await IsAuthorized(CreateAuthenticatedUser(new Claim("scp", "openid"))));
     }
 

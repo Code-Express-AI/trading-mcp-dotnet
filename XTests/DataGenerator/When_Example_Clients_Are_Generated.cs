@@ -4,8 +4,8 @@ using TradingDataGenerator.Generation;
 namespace XTests.DataGenerator;
 
 // The docs and videos search for "Thompson", John Smith holds a planted KYC note, and four planted clients live in
-// Antarctica. Whatever the seed, or the version of Bogus that picks the other names, they must exist, and a search for "Thompson" must find at least four
-// accounts, with any token.
+// Antarctica. Whatever the seed, or the version of Bogus that picks the other names, they must exist, and a search for
+// "Thompson" must find at least four accounts, with any trader token.
 public class When_Example_Clients_Are_Generated
 {
     private static GeneratorOptions OptionsFor(int seed) => GeneratorOptions.Parse(
@@ -57,19 +57,19 @@ public class When_Example_Clients_Are_Generated
     [InlineData(42)]
     [InlineData(7)]
     [InlineData(123456)]
-    public void it_should_give_every_example_client_at_least_two_accounts_that_every_token_can_see(int seed)
+    public void it_should_give_every_example_client_at_least_two_accounts_that_every_trader_can_see(int seed)
     {
         var data = SyntheticData.Generate(OptionsFor(seed));
         var thompsons = data.Clients.Where(client => client.FullName.Contains("Thompson")).ToList();
-        var exampleClients = thompsons.Concat(data.Clients.Where(client => client.Id is 71 or 88 or 107 or 126 or 145));
+        var exampleClients = thompsons.Concat(data.Clients.Where(client => client.Id is 71 or 88 or 107 or 126 or 145)).ToList();
 
         Assert.True(data.Accounts.Count(account => thompsons.Any(client => client.Id == account.ClientId)) >= 4);
         Assert.All(exampleClients, exampleClient =>
         {
             Assert.True(data.Accounts.Count(account => account.ClientId == exampleClient.Id) >= 2);
-            Assert.Equal(
-                ["claude", "copilot", "inspector", "local"],
-                data.CallerClients.Where(row => row.ClientId == exampleClient.Id).Select(row => row.CallerKey).Order());
+            // The clients in Antarctica are behind the information barrier: only compliance sees them, through its role.
+            string[] expected = exampleClient.Country == "Antarctica" ? [] : ["claude", "copilot", "inspector"];
+            Assert.Equal(expected, data.CallerClients.Where(row => row.ClientId == exampleClient.Id).Select(row => row.CallerKey).Order());
         });
     }
 }

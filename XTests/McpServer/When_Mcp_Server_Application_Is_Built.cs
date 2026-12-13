@@ -16,7 +16,8 @@ namespace XTests.McpServer;
 public class When_Mcp_Server_Application_Is_Built
 {
     private const string ConnectionString = "--ConnectionStrings:Trading=Server=localhost;Database=TradingDemo;";
-    private const string Token = "--Mcp:Tokens:inspector=test-token-with-more-than-thirty-two-characters";
+    private const string Token = "--Mcp:Tokens:inspector:Token=test-token-with-more-than-thirty-two-characters";
+    private const string Role = "--Mcp:Tokens:inspector:Role=Trader";
 
     [Theory]
     [InlineData("")]
@@ -24,7 +25,7 @@ public class When_Mcp_Server_Application_Is_Built
     public void it_should_explain_a_missing_connection_string(string connectionString)
     {
         var exception = Assert.Throws<ServerConfigurationException>(() =>
-            McpServerApplication.Build([$"--ConnectionStrings:Trading={connectionString}", Token]));
+            McpServerApplication.Build([$"--ConnectionStrings:Trading={connectionString}", Token, Role]));
 
         Assert.Equal(
             "ConnectionStrings:Trading isn't set. See docs/02-run-server-and-inspector.md for the user-secrets commands.",
@@ -38,7 +39,7 @@ public class When_Mcp_Server_Application_Is_Built
         directory.WriteEnvFile("MCP_READER_PASSWORD=Reader-From-Env-123");
 
         await using var application = McpServerApplication.Build(
-            ["--environment=Development", $"--contentRoot={directory.Path}", Token]);
+            ["--environment=Development", $"--contentRoot={directory.Path}", Token, Role]);
         var connection = new SqlConnectionStringBuilder(application.Configuration.GetConnectionString("Trading"));
 
         Assert.Equal("localhost,1433", connection.DataSource);
@@ -54,7 +55,7 @@ public class When_Mcp_Server_Application_Is_Built
         directory.WriteEnvFile("MCP_READER_PASSWORD=Reader-From-Env-123");
 
         await using var application = McpServerApplication.Build(
-            ["--environment=Development", $"--contentRoot={directory.Path}", ConnectionString, Token]);
+            ["--environment=Development", $"--contentRoot={directory.Path}", ConnectionString, Token, Role]);
 
         Assert.Equal("Server=localhost;Database=TradingDemo;", application.Configuration.GetConnectionString("Trading"));
     }
@@ -67,7 +68,8 @@ public class When_Mcp_Server_Application_Is_Built
 
         await using var application = McpServerApplication.Build(["--environment=Development", $"--contentRoot={directory.Path}"]);
 
-        Assert.Equal("local", Assert.Single(application.Services.GetRequiredService<BearerToken[]>()).Name);
+        var token = Assert.Single(application.Services.GetRequiredService<BearerToken[]>());
+        Assert.Equal(("local", "Compliance"), (token.Name, token.Role));
     }
 
     [Fact]
@@ -76,7 +78,7 @@ public class When_Mcp_Server_Application_Is_Built
         using var directory = new XTests.DataGenerator.TempDirectory();
         directory.WriteEnvFile("MCP_READER_PASSWORD=Reader-From-Env-123\nMCP_TOKEN=token-from-env-file-with-more-than-32-characters");
 
-        await using var application = McpServerApplication.Build(["--environment=Development", $"--contentRoot={directory.Path}", Token]);
+        await using var application = McpServerApplication.Build(["--environment=Development", $"--contentRoot={directory.Path}", Token, Role]);
 
         Assert.Equal("inspector", Assert.Single(application.Services.GetRequiredService<BearerToken[]>()).Name);
     }
@@ -88,7 +90,7 @@ public class When_Mcp_Server_Application_Is_Built
         directory.WriteEnvFile("MCP_READER_PASSWORD=Reader-From-Env-123");
 
         var exception = Assert.Throws<ServerConfigurationException>(() =>
-            McpServerApplication.Build(["--environment=Production", $"--contentRoot={directory.Path}", Token]));
+            McpServerApplication.Build(["--environment=Production", $"--contentRoot={directory.Path}", Token, Role]));
 
         Assert.StartsWith("ConnectionStrings:Trading isn't set.", exception.Message);
     }
@@ -97,7 +99,7 @@ public class When_Mcp_Server_Application_Is_Built
     public void it_should_reject_an_unknown_authentication_mode()
     {
         var exception = Assert.Throws<ServerConfigurationException>(() =>
-            McpServerApplication.Build([ConnectionString, Token, "--Auth:Mode=Unknown"]));
+            McpServerApplication.Build([ConnectionString, Token, Role, "--Auth:Mode=Unknown"]));
 
         Assert.Equal("Unknown Auth:Mode 'Unknown'. Use 'StaticTokens' or 'Entra'.", exception.Message);
     }
@@ -113,7 +115,7 @@ public class When_Mcp_Server_Application_Is_Built
     [Fact]
     public async Task it_should_build_the_static_token_application_with_its_services()
     {
-        await using var application = McpServerApplication.Build([ConnectionString, Token]);
+        await using var application = McpServerApplication.Build([ConnectionString, Token, Role]);
 
         Assert.NotNull(application.Services.GetRequiredService<ITradingRepository>());
         Assert.NotNull(application.Services.GetRequiredService<IAuditService>());
@@ -124,7 +126,7 @@ public class When_Mcp_Server_Application_Is_Built
     [Fact]
     public async Task it_should_limit_request_bodies_to_64_kilobytes()
     {
-        await using var application = McpServerApplication.Build([ConnectionString, Token]);
+        await using var application = McpServerApplication.Build([ConnectionString, Token, Role]);
 
         var kestrel = application.Services.GetRequiredService<IOptions<KestrelServerOptions>>().Value;
 

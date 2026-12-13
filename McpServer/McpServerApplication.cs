@@ -45,7 +45,10 @@ internal static class McpServerApplication
         }
 
         CallerRateLimiter.AddServices(builder.Services);
-        builder.Services.AddMcpServer().WithHttpTransport(http => http.Stateless = true).WithToolsFromAssembly();
+        // AddAuthorizationFilters applies [Authorize(Roles = ...)] on a tool: a caller without the role doesn't see the
+        // tool in tools/list, and calling it anyway is refused.
+        builder.Services.AddAuthorization();
+        builder.Services.AddMcpServer().WithHttpTransport(http => http.Stateless = true).AddAuthorizationFilters().WithToolsFromAssembly();
 
         var application = builder.Build();
         application.Logger.LogInformation("Authentication mode: {Mode}", useEntra ? "Entra" : "StaticTokens");
@@ -76,6 +79,9 @@ internal static class McpServerApplication
         {
             application.UseMiddleware<BearerTokenMiddleware>();
         }
+
+        // After authentication: a signed-in caller without exactly one role gets no further.
+        application.UseMiddleware<RoleCheckMiddleware>();
 
         // After authentication, so each caller gets their own limit.
         application.UseRateLimiter();
@@ -116,7 +122,9 @@ internal static class McpServerApplication
         if (!configuration.GetSection("Mcp:Tokens").GetChildren().Any()
             && values.GetValueOrDefault("MCP_TOKEN") is { Length: > 0 } token)
         {
-            configuration["Mcp:Tokens:local"] = token;
+            // The quick start's token sees every tool and every client.
+            configuration["Mcp:Tokens:local:Token"] = token;
+            configuration["Mcp:Tokens:local:Role"] = CallerRoles.Compliance;
             used = true;
         }
 

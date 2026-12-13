@@ -7,13 +7,14 @@ namespace XTests.McpServer;
 public class When_Health_Check_Is_Flooded
 {
     private const string ConnectionString = "--ConnectionStrings:Trading=Server=localhost;Database=TradingDemo;";
-    private const string Token = "--Mcp:Tokens:inspector=test-token-with-more-than-thirty-two-characters";
+    private const string Token = "--Mcp:Tokens:inspector:Token=test-token-with-more-than-thirty-two-characters";
+    private const string Role = "--Mcp:Tokens:inspector:Role=Trader";
 
     [Fact]
     public async Task it_should_keep_answering_past_the_anonymous_rate_limit()
     {
         await using var application = McpServerApplication.Build(
-            ["--environment=Production", $"--contentRoot={AppContext.BaseDirectory}", "--urls=http://127.0.0.1:0", ConnectionString, Token]);
+            ["--environment=Production", $"--contentRoot={AppContext.BaseDirectory}", "--urls=http://127.0.0.1:0", ConnectionString, Token, Role]);
         await application.StartAsync();
 
         using var client = new HttpClient();

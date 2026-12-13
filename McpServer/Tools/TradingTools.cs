@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol.Server;
+using TradingMcp.Auth;
 using TradingMcp.Audit;
 using TradingMcp.Model;
 using TradingMcp.Rag;
@@ -127,6 +129,8 @@ public sealed class TradingTools(ITradingRepository repo, IAuditService audit, I
             return repo.GetPortfolioSummary(key, ct);
         });
 
+    // Compliance only: traders don't see this tool at all, and mcp.SearchKycNotes refuses them too.
+    [Authorize(Roles = CallerRoles.Compliance)]
     [McpServerTool(Name = "search_kyc_notes", ReadOnly = true)]
     [Description("Searches the notes in clients' KYC (know your customer) files by meaning, not exact words: " +
                  "reviews, identity checks, source of funds, and messages clients sent through the customer portal. " +

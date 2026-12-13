@@ -12,13 +12,14 @@ public class When_Foreign_Origin_Is_Sent
 {
     private const string TokenValue = "test-token-with-more-than-thirty-two-characters";
     private const string ConnectionString = "--ConnectionStrings:Trading=Server=localhost;Database=TradingDemo;";
-    private const string Token = $"--Mcp:Tokens:inspector={TokenValue}";
+    private const string Token = $"--Mcp:Tokens:inspector:Token={TokenValue}";
+    private const string Role = "--Mcp:Tokens:inspector:Role=Trader";
 
     [Fact]
     public async Task it_should_refuse_it_even_with_a_valid_token_and_log_the_origin()
     {
         await using var application = McpServerApplication.Build(
-            ["--environment=Production", $"--contentRoot={AppContext.BaseDirectory}", "--urls=http://127.0.0.1:0", ConnectionString, Token]);
+            ["--environment=Production", $"--contentRoot={AppContext.BaseDirectory}", "--urls=http://127.0.0.1:0", ConnectionString, Token, Role]);
         var log = new RecordingLoggerProvider();
         application.Services.GetRequiredService<ILoggerFactory>().AddProvider(log);
         await application.StartAsync();

@@ -25,12 +25,14 @@ public sealed class TradingRepository(Func<SqlConnection> connect, Func<ClaimsPr
     private const int DatabaseNotAvailable = 40613;
 
     // Every session carries who's asking: 'caller' is the readable name the audit log uses, and 'caller_key' is the
-    // stable key that row-level security (02_security.sql) matches against trading.CallerClient.
+    // stable key that row-level security (02_security.sql) matches against trading.CallerClient. 'role' is Trader or
+    // Compliance: row-level security lets compliance see every client, and compliance-only procedures refuse traders.
     // read_only: nothing later in the session can change them. A pooled connection is reset before it's reused,
     // which clears them for the next caller.
     private const string SetCallerSql = """
         EXEC sys.sp_set_session_context @key = N'caller',     @value = @Caller,    @read_only = 1;
         EXEC sys.sp_set_session_context @key = N'caller_key', @value = @CallerKey, @read_only = 1;
+        EXEC sys.sp_set_session_context @key = N'role',       @value = @Role,      @read_only = 1;
         """;
 
     internal async Task<SqlConnection> OpenAsync(CancellationToken ct)
@@ -42,7 +44,7 @@ public sealed class TradingRepository(Func<SqlConnection> connect, Func<ClaimsPr
             await conn.OpenAsync(ct);
             await conn.ExecuteAsync(new CommandDefinition(
                 SetCallerSql,
-                new { Caller = caller.GetCallerId(), CallerKey = caller.GetCallerKey() },
+                new { Caller = caller.GetCallerId(), CallerKey = caller.GetCallerKey(), Role = caller.GetRole() },
                 cancellationToken: ct));
             return conn;
         }

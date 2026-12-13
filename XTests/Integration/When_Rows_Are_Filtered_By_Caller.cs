@@ -9,8 +9,9 @@ using TradingMcp.Tools;
 namespace XTests.Integration;
 
 // Row-level security, end to end: the real scripts and data loader in a throwaway database, queried as mcp_reader
-// through the repository, exactly as the server does. With 10 clients, "copilot" sees clients 1, 5 and 9 plus the
-// shared 4 and 8, "claude" sees 2, 6 and 10 plus the shared ones, and "local" sees all of them.
+// through the repository, exactly as the server does. With 10 clients, the trader "copilot" sees clients 1, 5 and 9
+// plus the shared 4 and 8, the trader "claude" sees 2, 6 and 10 plus the shared ones, and "local" and "compliance",
+// which have the Compliance role, see all of them.
 [Trait("Category", "Integration")]
 public class When_Rows_Are_Filtered_By_Caller : IAsyncLifetime
 {
@@ -55,8 +56,8 @@ public class When_Rows_Are_Filtered_By_Caller : IAsyncLifetime
             IntegrationDatabase.AdminConnectionString("master"));
     }
 
-    private TradingRepository RepositoryFor(string? tokenName) =>
-        IntegrationDatabase.RepositoryFor(tokenName, IntegrationDatabase.ReaderConnectionStringFor(_database));
+    private TradingRepository RepositoryFor(string? tokenName, string? role = null) =>
+        IntegrationDatabase.RepositoryFor(tokenName, IntegrationDatabase.ReaderConnectionStringFor(_database), role);
 
     // Looked up as sa (db_owner), which row-level security doesn't filter.
     private Task<T> AsAdminAsync<T>(string sql) => IntegrationDatabase.QueryScalarAsync<T>(sql, _database);
@@ -111,10 +112,31 @@ public class When_Rows_Are_Filtered_By_Caller : IAsyncLifetime
         Assert.Equal(missing.Message, hidden.Message);
     }
 
+    // A client no trader has, as the generator does for the clients in Antarctica: behind the information barrier.
+    [IntegrationFact]
+    public async Task it_should_show_compliance_a_client_that_no_trader_sees()
+    {
+        await IntegrationDatabase.ExecuteAsync("DELETE trading.CallerClient WHERE ClientId = 4", IntegrationDatabase.AdminConnectionString(_database));
+        var hiddenClient = await AsAdminAsync<string>("SELECT FullName FROM trading.Client WHERE ClientId = 4");
+
+        Assert.Empty(await RepositoryFor("copilot").FindAccounts(hiddenClient, null, default));
+        Assert.NotEmpty(await RepositoryFor("compliance").FindAccounts(hiddenClient, null, default));
+    }
+
+    // A caller whose role the server couldn't settle (none, or two) gets no role in the session, and sees nothing,
+    // even with rows in CallerClient.
+    [IntegrationFact]
+    public async Task it_should_show_nothing_to_a_caller_with_no_role()
+    {
+        var info = (await RepositoryFor("copilot", role: "None").GetDatasetInfo(default)).Single();
+
+        Assert.Equal(0, info.Accounts);
+    }
+
     // The throwaway data's notes have no embeddings, so they're replaced here with two notes and a made-up vector:
     // no model needed.
     [IntegrationFact]
-    public async Task it_should_search_only_the_kyc_notes_of_the_callers_clients()
+    public async Task it_should_let_only_compliance_search_kyc_notes()
     {
         var vector = new float[384];
         vector[0] = 1;
@@ -126,9 +148,11 @@ public class When_Rows_Are_Filtered_By_Caller : IAsyncLifetime
                    (2, '2025-12-01', N'Test', N'Note for client 2', CAST(N'{json}' AS VECTOR(384)));
             """, IntegrationDatabase.AdminConnectionString(_database));
 
-        Assert.Equal(["Note for client 1"], (await RepositoryFor("copilot").SearchKycNotes(vector, null, default)).Select(note => note.Note));
-        Assert.Equal(["Note for client 2"], (await RepositoryFor("claude").SearchKycNotes(vector, null, default)).Select(note => note.Note));
-        Assert.Empty(await RepositoryFor("nobody").SearchKycNotes(vector, null, default));
+        Assert.Equal(
+            ["Note for client 1", "Note for client 2"],
+            (await RepositoryFor("compliance").SearchKycNotes(vector, null, default)).Select(note => note.Note).Order());
+        var refused = await Assert.ThrowsAsync<ToolArgumentException>(() => RepositoryFor("copilot").SearchKycNotes(vector, null, default));
+        Assert.Equal("Only compliance can search KYC notes.", refused.Message);
     }
 
     [IntegrationFact]

@@ -13,16 +13,24 @@ public class When_Caller_Clients_Are_Generated
         ClientCalled(2, "Milan Bernier"),   // claude's quarter
         ClientCalled(3, "Ann Lee"),         // inspector's quarter
         ClientCalled(4, "Bo Kim"),          // the shared quarter
-        ClientCalled(5, "Tessie Thompson")  // copilot's quarter by number, but every Thompson is shared
+        ClientCalled(5, "Tessie Thompson"), // copilot's quarter by number, but every Thompson is shared
+        new(8, "Nils Penguin", "x@example.com", "Antarctica", "Growth", new DateTime(2024, 1, 1)) // shared quarter, but behind the barrier
     ];
 
     private static int[] ClientsOf(string callerKey) =>
         [.. CallerClientGenerator.Generate(Clients).Where(row => row.CallerKey == callerKey).Select(row => row.ClientId)];
 
+    // Compliance sees every client through its role, so no caller gets rows for all of them.
     [Fact]
-    public void it_should_give_the_local_token_every_client()
+    public void it_should_give_rows_only_to_the_three_trader_tokens()
     {
-        Assert.Equal([1, 2, 3, 4, 5], ClientsOf("local"));
+        Assert.Equal(["claude", "copilot", "inspector"], CallerClientGenerator.Generate(Clients).Select(row => row.CallerKey).Distinct().Order());
+    }
+
+    [Fact]
+    public void it_should_keep_the_clients_in_antarctica_from_every_trader()
+    {
+        Assert.DoesNotContain(CallerClientGenerator.Generate(Clients), row => row.ClientId == 8);
     }
 
     [Fact]

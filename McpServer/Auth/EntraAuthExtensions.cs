@@ -25,7 +25,6 @@ public static class EntraAuthExtensions
         var tenantId = Required(config, "Entra:TenantId");
         var clientId = Required(config, "Entra:ClientId");        // the API app registration's Application (client) ID
         var scope = config["Entra:RequiredScope"] ?? "mcp.read";   // delegated permission, for signed-in users
-        var role = config["Entra:RequiredRole"] ?? "Mcp.Read.All"; // app role, for service clients; Entra needs it to differ from the scope ignoring case
 
         // The v2.0 authority publishes the signing keys and the expected issuer.
         var authority = $"https://login.microsoftonline.com/{tenantId}/v2.0";
@@ -65,18 +64,19 @@ public static class EntraAuthExtensions
         services.AddAuthorization(options =>
             options.AddPolicy(ReadPolicy, policy => policy
                 .RequireAuthenticatedUser()
-                .RequireAssertion(ctx => HasScopeOrRole(ctx.User, scope, role))));
+                .RequireAssertion(ctx => HasScopeOrRole(ctx.User, scope))));
 
         return services;
     }
 
-    private static bool HasScopeOrRole(ClaimsPrincipal user, string scope, string role)
+    // A signed-in user needs the delegated scope; a service client, which has no scopes, needs a trading app role
+    // (Trader or Compliance). Either way, RoleCheckMiddleware then insists on exactly one role.
+    private static bool HasScopeOrRole(ClaimsPrincipal user, string scope)
     {
         var scopes = user.FindAll("scp")
                          .SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
-        return scopes.Contains(scope, StringComparer.OrdinalIgnoreCase)
-            || user.FindAll("roles").Any(c => string.Equals(c.Value, role, StringComparison.OrdinalIgnoreCase));
+        return scopes.Contains(scope, StringComparer.OrdinalIgnoreCase) || user.GetRoles().Count > 0;
     }
 
     private static string Required(IConfiguration config, string key) =>

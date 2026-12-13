@@ -11,7 +11,7 @@ What v2 changes, step by step. The code from v1 is tagged [`v1-videos-1-7`](http
 | 3 | RAG for KYC notes | ☑ | ☑ |
 | 4 | Skill for adding tools | ☑ | ☐ |
 | 5 | Short installation | ☑ | ☑ |
-| 6 | Tools per role | ☑ | ☐ |
+| 6 | Tools per role | ☑ | ☑ |
 | 7 | Correlation IDs | ☑ pending testing | ☐ |
 | 8 | Alerting | ☑ | ☐ |
 | 9 | Azure: managed identity and network rules | ☑ | ☐ |
@@ -167,24 +167,45 @@ Steps 6 to 11 close security gaps in v1.
 
    The tools decide what kind of data a role can ask for. Row-level security decides which clients' data comes back. Both are enforced in the database, not only by hiding tools: a trader who calls the KYC procedure directly is refused. No role can change any data. Some clients are planted behind the information barrier, and only compliance sees them.
 
-   Locally, each named bearer token has a role (for example a `trader` token and a `compliance` token), so both roles can be tested by connecting with one token, then the other. On Azure, Entra app roles do the same. Either way, the server puts the role into the session context next to `caller_key`, and the procedures check it, so the SQL is the same in both places.
+   **How the server enforces it.** Tools that only compliance may use get `[Authorize(Roles = "Compliance")]`, and the server adds the MCP SDK's `AddAuthorizationFilters()`. The SDK then leaves the tool out of a trader's `tools/list`, so the model never sees it, and refuses a call to it anyway. Both ways in give the caller a role claim: the bearer token middleware from the token's `Role`, and Entra from the token's `roles` claim.
 
-   The tokens and their roles live in user-secrets:
+   **How the database enforces it.** The repository already sets `caller` and `caller_key` in the session context, read-only, in one batch on every connection. It sets `role` in the same batch. A compliance-only procedure starts by refusing any other role:
+
+   ```sql
+   IF CAST(SESSION_CONTEXT(N'role') AS NVARCHAR(20)) IS DISTINCT FROM N'Compliance'
+       THROW 50006, N'Only compliance can search KYC notes.', 1;
+   ```
+
+   Row-level security's function lets the Compliance role see every client, with no `CallerClient` rows needed; traders still go through `CallerClient`, as today. The database trusts what the server puts in the session context, for the role as for `caller_key`: someone who had the `mcp_reader` password and connected directly could set either. That's the known gap, won't fix, and the video says so.
+
+   **Exactly one role per caller.** A caller with no role, or with both, gets a 403 with a clear message (for example "Your account has more than one role (Trader, Compliance). Ask your administrator to assign one."), and the attempt is logged. Holding both would mean no information barrier, so it's a setup mistake, and it's how privilege creep shows up: someone keeps an old role when they get a new one.
+
+   **The tokens.** Each named bearer token has one role, in user-secrets:
 
    ```json
    {
      "Mcp": {
        "Tokens": {
-         "trader":     { "Token": "<64 hex characters>", "Role": "Trader" },
+         "copilot":    { "Token": "<64 hex characters>", "Role": "Trader" },
+         "claude":     { "Token": "<64 hex characters>", "Role": "Trader" },
+         "inspector":  { "Token": "<64 hex characters>", "Role": "Trader" },
          "compliance": { "Token": "<64 hex characters>", "Role": "Compliance" }
        }
      }
    }
    ```
 
-   The name is the `caller_key`. `Role` is `Trader` or `Compliance`; anything else stops the server at startup with a clear error. The quick start's single `MCP_TOKEN` in `.env` becomes a `local` token with the `Compliance` role.
+   The name is the `caller_key`. `Role` is `Trader` or `Compliance`; anything else stops the server at startup with a clear error. The quick start's single `MCP_TOKEN` in `.env` becomes a `local` token with the `Compliance` role, so the quick start sees every tool and every client.
 
-   Row-level security doesn't change: it still looks up the `caller_key` in `trading.CallerClient`. Only the data `CallerClientGenerator` writes changes: `trader` gets its own set of clients, the Thompsons included; `compliance` and `local` get every client, including those behind the information barrier. The names `copilot`, `claude` and `inspector` go.
+   | Token | Role | Sees |
+   |---|---|---|
+   | `copilot`, `claude`, `inspector` | Trader | Its own quarter of the clients, the shared quarter and the Thompsons, as in v1. No Antarctic clients. |
+   | `compliance`, `local` | Compliance | Every client |
+
+   The three trader tokens show row-level security (the same question, three different books); trader against compliance shows the roles. The four Antarctic clients are behind the information barrier: `CallerClientGenerator` gives them to no trader, so a trader asking for accounts in Antarctica gets "No clients in that country", the same as for an empty country.
+
+   **Entra.** The API's app registration gets two app roles, `Trader` and `Compliance`, assignable to users and to service clients, and they replace `Mcp.Read.All`. A signed-in user still needs the `mcp.read` scope, plus exactly one role. A service client needs exactly one role.
+
 7. **Correlation IDs:** a session or conversation ID, and the host's name, on every tool call, so a chat log can be matched to the server log. Signed off, pending testing: the LiteLLM setup still has to be run with both hosts. MCP doesn't carry a conversation ID, and neither host sends one, so the server can't see the conversation. The approach:
 
    1. **Trusted:** the server records the `Mcp-Session-Id` header and the host's name on every call.

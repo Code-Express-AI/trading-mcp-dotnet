@@ -273,6 +273,9 @@ BEGIN
     SET NOCOUNT ON;
     DECLARE @Arguments NVARCHAR(4000) = (SELECT @ClientName AS clientName FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER);
     EXEC trading.RecordProcedureCall N'mcp.SearchKycNotes', @Arguments;
+    /* The server hides this tool from traders. This refuses one that reaches the procedure some other way. */
+    IF CAST(SESSION_CONTEXT(N'role') AS NVARCHAR(20)) IS DISTINCT FROM N'Compliance'
+        THROW 50006, N'Only compliance can search KYC notes.', 1;
     DECLARE @Vector VECTOR(384) = CAST(@Embedding AS VECTOR(384));
     /* Only notes the caller may see count, so a caller with no access gets no rows, not this message. */
     IF EXISTS (SELECT 1 FROM trading.KycNote WHERE Embedding IS NULL)

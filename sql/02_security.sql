@@ -30,11 +30,11 @@ DENY SELECT, INSERT, UPDATE, DELETE, ALTER ON SCHEMA::trading TO mcp_reader;
 -- permission, so it only ever sees masked values, e.g. ACCXXXXX678.
 GO
 
-/* Row-level security: each caller sees only the clients trading.CallerClient lists for it, with their accounts,
-   trades and KYC notes. The MCP server sets the caller's key on every connection, read-only (SESSION_CONTEXT 'caller_key').
-   The filter applies to every query on these tables, so the stored procedures don't need to remember it.
-   A caller with no key, or no rows in CallerClient, sees nothing. db_owner, the admin who loads the data,
-   sees everything. */
+/* Row-level security: a trader sees only the clients trading.CallerClient lists for them, with their accounts,
+   trades and KYC notes. Compliance sees every client. The MCP server sets the caller's key and role on every
+   connection, read-only (SESSION_CONTEXT 'caller_key' and 'role'). The filter applies to every query on these
+   tables, so the stored procedures don't need to remember it. A caller with no role, and a trader with no key or
+   no rows in CallerClient, sees nothing. db_owner, the admin who loads the data, sees everything. */
 CREATE FUNCTION trading.fn_CallerCanSeeClient(@ClientId INT)
 RETURNS TABLE
 WITH SCHEMABINDING
@@ -42,10 +42,12 @@ AS
 RETURN
     SELECT 1 AS CanSee
     WHERE  IS_MEMBER(N'db_owner') = 1
-       OR  EXISTS (SELECT 1
+       OR  CAST(SESSION_CONTEXT(N'role') AS NVARCHAR(20)) = N'Compliance'
+       OR  (CAST(SESSION_CONTEXT(N'role') AS NVARCHAR(20)) = N'Trader'
+            AND EXISTS (SELECT 1
                    FROM   trading.CallerClient cc
                    WHERE  cc.ClientId  = @ClientId
-                     AND  cc.CallerKey = CAST(SESSION_CONTEXT(N'caller_key') AS NVARCHAR(128)));
+                     AND  cc.CallerKey = CAST(SESSION_CONTEXT(N'caller_key') AS NVARCHAR(128))));
 GO
 
 CREATE FUNCTION trading.fn_CallerCanSeeAccount(@AccountId INT)
@@ -55,11 +57,13 @@ AS
 RETURN
     SELECT 1 AS CanSee
     WHERE  IS_MEMBER(N'db_owner') = 1
-       OR  EXISTS (SELECT 1
+       OR  CAST(SESSION_CONTEXT(N'role') AS NVARCHAR(20)) = N'Compliance'
+       OR  (CAST(SESSION_CONTEXT(N'role') AS NVARCHAR(20)) = N'Trader'
+            AND EXISTS (SELECT 1
                    FROM   trading.Account a
                    JOIN   trading.CallerClient cc ON cc.ClientId = a.ClientId
                    WHERE  a.AccountId  = @AccountId
-                     AND  cc.CallerKey = CAST(SESSION_CONTEXT(N'caller_key') AS NVARCHAR(128)));
+                     AND  cc.CallerKey = CAST(SESSION_CONTEXT(N'caller_key') AS NVARCHAR(128))));
 GO
 
 CREATE SECURITY POLICY trading.CallerClientFilter

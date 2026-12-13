@@ -10,13 +10,14 @@ namespace XTests.McpServer;
 public class When_Wrong_Host_Name_Is_Sent
 {
     private const string ConnectionString = "--ConnectionStrings:Trading=Server=localhost;Database=TradingDemo;";
-    private const string Token = "--Mcp:Tokens:inspector=test-token-with-more-than-thirty-two-characters";
+    private const string Token = "--Mcp:Tokens:inspector:Token=test-token-with-more-than-thirty-two-characters";
+    private const string Role = "--Mcp:Tokens:inspector:Role=Trader";
 
     [Fact]
     public async Task it_should_refuse_it_and_log_the_host_name()
     {
         await using var application = McpServerApplication.Build(
-            ["--environment=Production", $"--contentRoot={AppContext.BaseDirectory}", "--urls=http://127.0.0.1:0", ConnectionString, Token]);
+            ["--environment=Production", $"--contentRoot={AppContext.BaseDirectory}", "--urls=http://127.0.0.1:0", ConnectionString, Token, Role]);
         var log = new RecordingLoggerProvider();
         application.Services.GetRequiredService<ILoggerFactory>().AddProvider(log);
         await application.StartAsync();
