@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>TradingDataGenerator</RootNamespace>
@@ -12,7 +12,8 @@
     <!-- Versions are a safe baseline; run `dotnet add package <name>` to pick up the latest. -->
     <PackageReference Include="Bogus" Version="35.6.5" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
-    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <!-- Microsoft.Data.SqlClient 8.0.0 pulls in Microsoft.Bcl.Cryptography 10.0.15, which has a known vulnerability. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

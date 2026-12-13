@@ -10,7 +10,7 @@ updates:
       - /XTests
     schedule:
       interval: monthly
-    # Stay on the .NET 10 packages. Moving to .NET 11 is a deliberate upgrade, done with the TargetFramework.
+    # Stay on the .NET 11 packages. Moving to .NET 12 is a deliberate upgrade, done with the TargetFramework.
     ignore:
       - dependency-name: "Microsoft.AspNetCore.*"
         update-types: ["version-update:semver-major"]
