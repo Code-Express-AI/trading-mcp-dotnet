@@ -1,0 +1,34 @@
+# Checks the release/v1 branch every Monday for packages with a known vulnerability, and fails if it finds one.
+# Dependabot only watches the default branch, so this is what catches them on v1.
+# GitHub runs scheduled workflows only from the default branch, so this file lives on main.
+# v1 is supported until 28 Feb 2027: delete this file after that.
+name: v1 vulnerabilities
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: release/v1
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore XTests/XTests.csproj
+
+      - name: Check for vulnerable packages
+        run: |
+          for project in DataGenerator/DataGenerator.csproj McpServer/McpServer.csproj XTests/XTests.csproj; do
+            dotnet list "$project" package --vulnerable --include-transitive | tee -a vulnerable.txt
+          done
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then exit 1; fi

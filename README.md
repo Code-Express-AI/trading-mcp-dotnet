@@ -118,6 +118,8 @@ Next, test the tools with MCP Inspector in [guide 2](docs/02-run-server-and-insp
 | 6 | [Deploy the MCP server to Azure securely, on the free tier](https://youtu.be/GnYsFlmECE8) | [Guide 4](docs/04-azure-deployment.md) |
 | 7 | [Entra ID security for the MCP server on Azure](https://youtu.be/alQYFXMi1cI) | [Guide 5](docs/05-entra-id.md) |
 
+The code shown in these videos is tagged [`v1-videos-1-7`](https://github.com/Code-Express-AI/trading-mcp-dotnet/tree/v1-videos-1-7). To run v1 yourself, use the [`release/v1`](https://github.com/Code-Express-AI/trading-mcp-dotnet/tree/release/v1) branch: v1 gets fixes for real vulnerabilities only, until 28 Feb 2027.
+
 The guide for [running with a local model](docs/06-local-llm.md) is already here. A video for it may follow, depending on viewer demand.
 
 ## Architecture
