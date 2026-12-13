@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using TradingMcp.Audit;
 using TradingMcp.Auth;
 using TradingMcp.Model;
 using TradingMcp.Tools;
@@ -27,12 +28,15 @@ public sealed class TradingRepository(Func<SqlConnection> connect, Func<ClaimsPr
     // Every session carries who's asking: 'caller' is the readable name the audit log uses, and 'caller_key' is the
     // stable key that row-level security (02_security.sql) matches against trading.CallerClient. 'role' is Trader or
     // Compliance: row-level security lets compliance see every client, and compliance-only procedures refuse traders.
+    // 'request_id' is the request's trace ID (Audit/CallCorrelation.cs): the audit rows the server and the procedures
+    // write for one tool call share it.
     // read_only: nothing later in the session can change them. A pooled connection is reset before it's reused,
     // which clears them for the next caller.
     private const string SetCallerSql = """
         EXEC sys.sp_set_session_context @key = N'caller',     @value = @Caller,    @read_only = 1;
         EXEC sys.sp_set_session_context @key = N'caller_key', @value = @CallerKey, @read_only = 1;
         EXEC sys.sp_set_session_context @key = N'role',       @value = @Role,      @read_only = 1;
+        EXEC sys.sp_set_session_context @key = N'request_id', @value = @RequestId, @read_only = 1;
         """;
 
     internal async Task<SqlConnection> OpenAsync(CancellationToken ct)
@@ -44,7 +48,11 @@ public sealed class TradingRepository(Func<SqlConnection> connect, Func<ClaimsPr
             await conn.OpenAsync(ct);
             await conn.ExecuteAsync(new CommandDefinition(
                 SetCallerSql,
-                new { Caller = caller.GetCallerId(), CallerKey = caller.GetCallerKey(), Role = caller.GetRole() },
+                new
+                {
+                    Caller = caller.GetCallerId(), CallerKey = caller.GetCallerKey(), Role = caller.GetRole(),
+                    RequestId = CallCorrelation.CurrentRequestId()
+                },
                 cancellationToken: ct));
             return conn;
         }
@@ -113,7 +121,8 @@ public sealed class TradingRepository(Func<SqlConnection> connect, Func<ClaimsPr
 
     /// <summary>Writes one audit row. Deliberately not cancellable: an audit entry should survive a cancelled request.</summary>
     public async Task WriteAuditAsync(
-        string caller, string tool, string parameters, int? rows, int durationMs, bool success, string? error)
+        string caller, string tool, string parameters, int? rows, int durationMs, bool success, string? error,
+        string? host, string? toolCallId)
     {
         await using var conn = await OpenAsync(CancellationToken.None);
         await conn.ExecuteAsync(new CommandDefinition(
@@ -126,7 +135,9 @@ public sealed class TradingRepository(Func<SqlConnection> connect, Func<ClaimsPr
                 RowsReturned = rows,
                 DurationMs = durationMs,
                 Success = success,
-                Error = error
+                Error = error,
+                Host = host,
+                ToolCallId = toolCallId
             },
             commandType: CommandType.StoredProcedure,
             commandTimeout: 5));

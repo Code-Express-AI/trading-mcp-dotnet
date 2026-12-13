@@ -30,7 +30,9 @@ dotnet run --project McpServer                                       # run the s
 
 ## How a tool call works
 
-Each tool checks its arguments, then calls `IAuditService.RunAsync` → `ITradingRepository` → one stored procedure in the `mcp` schema. Every connection the repository opens sets the caller, read-only, in the session context: `caller` (the readable name), `caller_key` (the token name, or the Entra `oid`) and `role` (`Trader` or `Compliance`), which row-level security and compliance-only procedures use.
+Each tool checks its arguments, then calls `IAuditService.RunAsync` → `ITradingRepository` → one stored procedure in the `mcp` schema. Every connection the repository opens sets the caller, read-only, in the session context: `caller` (the readable name), `caller_key` (the token name, or the Entra `oid`) and `role` (`Trader` or `Compliance`), which row-level security and compliance-only procedures use, and `request_id` (the request's trace ID), which links a call's audit rows.
+
+The server accepts only MCP protocol 2026-07-28 (`ProtocolVersionMiddleware`), so every request names its host. `CallCorrelationFilter` reads the host and the model's tool call ID from `_meta`; both go in the log line and the audit row.
 
 To add a tool, or a table for one, follow the skill in `skills/add-a-trading-tool.md`.
 

@@ -12,19 +12,20 @@ namespace XTests.McpServer;
 public class When_Audit_Service_Is_Run
 {
     private readonly ITradingRepository _repository = Substitute.For<ITradingRepository>();
+    private readonly DefaultHttpContext _httpContext = new();
 
     private AuditService CreateAuditService(bool failClosed = false, bool auditWriteFails = false)
     {
         if (auditWriteFails)
         {
-            _repository.WriteAuditAsync(default!, default!, default!, default, default, default, default)
+            _repository.WriteAuditAsync(default!, default!, default!, default, default, default, default, default, default)
                 .ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("Audit table unavailable.")));
         }
 
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Audit:FailClosed"] = failClosed.ToString() })
             .Build();
-        var httpContextAccessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
+        var httpContextAccessor = new HttpContextAccessor { HttpContext = _httpContext };
 
         return new AuditService(_repository, httpContextAccessor, configuration, NullLogger<AuditService>.Instance);
     }
@@ -40,7 +41,19 @@ public class When_Audit_Service_Is_Run
 
         Assert.Equal(["row-1", "row-2"], rows);
         await _repository.Received(1).WriteAuditAsync(
-            "anonymous", "search_instruments", """{"text":"MAR"}""", 2, Arg.Any<int>(), true, null);
+            "anonymous", "search_instruments", """{"text":"MAR"}""", 2, Arg.Any<int>(), true, null, null, null);
+    }
+
+    [Fact]
+    public async Task it_should_audit_the_host_and_the_tool_call_id_the_call_filter_kept()
+    {
+        var auditService = CreateAuditService();
+        new CallCorrelation("claude-code 2.1.346", "toolu_01VtWbxca83wEnUZLrQXn1nL", "4bf92f3577b34da6a3ce929d0e0e4736").Store(_httpContext);
+
+        await auditService.RunAsync("get_dataset_info", new { }, () => Rows("row-1"));
+
+        await _repository.Received(1).WriteAuditAsync(
+            "anonymous", "get_dataset_info", "{}", 1, Arg.Any<int>(), true, null, "claude-code 2.1.346", "toolu_01VtWbxca83wEnUZLrQXn1nL");
     }
 
     [Fact]
@@ -53,7 +66,7 @@ public class When_Audit_Service_Is_Run
 
         Assert.Equal("count must be between 1 and 20.", exception.Message);
         await _repository.Received(1).WriteAuditAsync(
-            "anonymous", "get_top_movers", Arg.Any<string>(), null, Arg.Any<int>(), false, "Invalid arguments: count must be between 1 and 20.");
+            "anonymous", "get_top_movers", Arg.Any<string>(), null, Arg.Any<int>(), false, "Invalid arguments: count must be between 1 and 20.", Arg.Is((string?)null), Arg.Is((string?)null));
     }
 
     [Fact]
@@ -66,7 +79,7 @@ public class When_Audit_Service_Is_Run
 
         Assert.Contains("call this tool again with the same arguments", exception.Message);
         await _repository.Received(1).WriteAuditAsync(
-            Arg.Any<string>(), "get_dataset_info", Arg.Any<string>(), null, Arg.Any<int>(), false, exception.Message);
+            Arg.Any<string>(), "get_dataset_info", Arg.Any<string>(), null, Arg.Any<int>(), false, exception.Message, Arg.Is((string?)null), Arg.Is((string?)null));
     }
 
     [Fact]
@@ -81,7 +94,7 @@ public class When_Audit_Service_Is_Run
         Assert.DoesNotContain("database details", exception.Message);
         await _repository.Received(1).WriteAuditAsync(
             Arg.Any<string>(), "get_dataset_info", Arg.Any<string>(), null, Arg.Any<int>(), false,
-            "InvalidOperationException: database details must not be exposed");
+            "InvalidOperationException: database details must not be exposed", Arg.Is((string?)null), Arg.Is((string?)null));
     }
 
     [Fact]

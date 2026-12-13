@@ -13,6 +13,8 @@ namespace TradingMcp.Audit;
 /// and so does "the database is unavailable, ask again in a minute".
 /// Any other error is logged in full on the server, but only a generic message goes back to the model,
 /// so schema details never leak into a conversation.
+/// The log line and the audit row carry the host, the model's tool call ID and the request ID (CallCorrelation.cs),
+/// so both can be matched to a log of the conversation.
 /// </summary>
 public sealed class AuditService(
     ITradingRepository repo,
@@ -64,18 +66,23 @@ public sealed class AuditService(
         finally
         {
             timer.Stop();
-            await WriteAuditAsync(caller, tool, args, rows?.Count, (int)timer.ElapsedMilliseconds, error);
+            var correlation = CallCorrelation.Get(http.HttpContext);
+            log.LogInformation(
+                "Tool {Tool} for caller {Caller} from {Host}: {Outcome} in {DurationMs} ms (tool call {ToolCallId}, request {RequestId})",
+                tool, caller, correlation.Host ?? "unknown host", error is null ? $"{rows?.Count} rows" : "failed",
+                timer.ElapsedMilliseconds, correlation.ToolCallId ?? "none", correlation.RequestId ?? "none");
+            await WriteAuditAsync(caller, tool, args, rows?.Count, (int)timer.ElapsedMilliseconds, error, correlation);
         }
     }
 
     private async Task WriteAuditAsync(
-        string caller, string tool, object args, int? rowCount, int durationMs, string? error)
+        string caller, string tool, object args, int? rowCount, int durationMs, string? error, CallCorrelation correlation)
     {
         try
         {
             await repo.WriteAuditAsync(
                 caller, tool, Truncate(JsonSerializer.Serialize(args), 4000),
-                rowCount, durationMs, success: error is null, error);
+                rowCount, durationMs, success: error is null, error, correlation.Host, correlation.ToolCallId);
         }
         catch (Exception ex)
         {

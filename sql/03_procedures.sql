@@ -39,11 +39,12 @@ BEGIN
     SET IMPLICIT_TRANSACTIONS OFF;
     IF @@TRANCOUNT > 0
         THROW 50009, N'This procedure can''t run inside a transaction.', 1;
-    INSERT trading.AuditLog (Source, DatabaseUser, Caller, CallerKey, ToolName, Parameters)
+    INSERT trading.AuditLog (Source, DatabaseUser, Caller, CallerKey, RequestId, ToolName, Parameters)
     VALUES (N'procedure',
             USER_NAME(),
             CAST(SESSION_CONTEXT(N'caller') AS NVARCHAR(200)),
             CAST(SESSION_CONTEXT(N'caller_key') AS NVARCHAR(128)),
+            CAST(SESSION_CONTEXT(N'request_id') AS CHAR(32)),
             @ProcedureName, @Arguments);
 END
 GO
@@ -304,13 +305,17 @@ CREATE OR ALTER PROCEDURE mcp.WriteAudit
     @RowsReturned INT = NULL,
     @DurationMs   INT = NULL,
     @Success      BIT,
-    @Error        NVARCHAR(500) = NULL
+    @Error        NVARCHAR(500) = NULL,
+    @Host         NVARCHAR(200) = NULL,
+    @ToolCallId   NVARCHAR(100) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT trading.AuditLog (Source, DatabaseUser, CallerKey, Caller, ToolName, Parameters, RowsReturned, DurationMs, Success, Error)
+    INSERT trading.AuditLog (Source, DatabaseUser, CallerKey, RequestId, Caller, ToolName, Parameters,
+                             RowsReturned, DurationMs, Success, Error, Host, ToolCallId)
     VALUES (N'server', USER_NAME(), CAST(SESSION_CONTEXT(N'caller_key') AS NVARCHAR(128)),
-            @Caller, @ToolName, @Parameters, @RowsReturned, @DurationMs, @Success, @Error);
+            CAST(SESSION_CONTEXT(N'request_id') AS CHAR(32)),
+            @Caller, @ToolName, @Parameters, @RowsReturned, @DurationMs, @Success, @Error, @Host, @ToolCallId);
 END
 GO
 

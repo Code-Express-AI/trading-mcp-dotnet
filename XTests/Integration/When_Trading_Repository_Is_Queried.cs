@@ -142,8 +142,30 @@ public class When_Trading_Repository_Is_Queried
             """;
         var before = await IntegrationDatabase.QueryScalarAsync<int>(countSql);
 
-        await _repository.WriteAuditAsync("integration-test", "get_dataset_info", "{}", 1, 5, success: true, error: null);
+        await _repository.WriteAuditAsync("integration-test", "get_dataset_info", "{}", 1, 5, success: true, error: null,
+            host: null, toolCallId: null);
 
         Assert.Equal(before + 1, await IntegrationDatabase.QueryScalarAsync<int>(countSql));
+    }
+
+    // One tool call leaves two audit rows, the procedure's and the server's. The request ID links them; the server's
+    // row also says which host sent the call and the model's ID for it.
+    [IntegrationFact]
+    public async Task it_should_give_both_audit_rows_of_a_call_the_same_request_id()
+    {
+        using var request = new System.Diagnostics.Activity("tool call").Start();
+        var requestId = request.TraceId.ToHexString();
+
+        await _repository.GetDatasetInfo(default);
+        await _repository.WriteAuditAsync("integration-test", "get_dataset_info", "{}", 1, 5, success: true, error: null,
+            host: "claude-code 2.1.346", toolCallId: "toolu_integration");
+
+        var rows = await IntegrationDatabase.QueryScalarAsync<string>($"""
+            SELECT STRING_AGG(CONCAT(Source, ' ', ToolName, ' ', ISNULL(Host, '-'), ' ', ISNULL(ToolCallId, '-')), ' | ')
+                   WITHIN GROUP (ORDER BY AuditId)
+            FROM   trading.AuditLog
+            WHERE  RequestId = '{requestId}'
+            """);
+        Assert.Equal("procedure mcp.GetDatasetInfo - - | server get_dataset_info claude-code 2.1.346 toolu_integration", rows);
     }
 }

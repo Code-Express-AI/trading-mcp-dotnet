@@ -29,18 +29,41 @@ public class When_Tools_Are_Listed_By_Role : IAsyncLifetime
         await _application.DisposeAsync();
     }
 
-    private async Task<(HttpStatusCode Status, string Body)> SendAsync(string token, string method, string parameters)
+    // A request as a 2026-07-28 host sends it: the version, method and tool name in headers, and the host and its
+    // capabilities in every request's _meta. The SDK refuses a request without them.
+    private async Task<(HttpStatusCode Status, string Body)> SendAsync(
+        string token, string method, string parameters, string protocolVersion = "2026-07-28", string? toolName = null)
     {
+        const string meta = """
+            "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"xunit","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}
+            """;
+        var body = $$"""{"jsonrpc":"2.0","id":1,"method":"{{method}}","params":{{parameters.Insert(1, parameters == "{}" ? meta : meta + ",")}}}""";
         using var client = new HttpClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{_application.Urls.First()}/mcp")
         {
-            Content = new StringContent($$"""{"jsonrpc":"2.0","id":1,"method":"{{method}}","params":{{parameters}}}""", Encoding.UTF8, "application/json")
+            Content = new StringContent(body, Encoding.UTF8, "application/json")
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.ParseAdd("application/json");
         request.Headers.Accept.ParseAdd("text/event-stream");
+        request.Headers.Add("MCP-Protocol-Version", protocolVersion);
+        request.Headers.Add("Mcp-Method", method);
+        if (toolName is not null)
+        {
+            request.Headers.Add("Mcp-Name", toolName);
+        }
+
         using var response = await client.SendAsync(request);
         return (response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task it_should_refuse_a_host_on_an_older_protocol()
+    {
+        var (status, body) = await SendAsync(ComplianceToken, "tools/list", "{}", protocolVersion: "2025-11-25");
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Contains("This server needs MCP protocol 2026-07-28.", body);
     }
 
     [Fact]
@@ -57,7 +80,8 @@ public class When_Tools_Are_Listed_By_Role : IAsyncLifetime
     [Fact]
     public async Task it_should_refuse_a_trader_who_calls_the_kyc_tool_anyway()
     {
-        var (_, body) = await SendAsync(TraderToken, "tools/call", """{"name":"search_kyc_notes","arguments":{"question":"source of funds"}}""");
+        var (_, body) = await SendAsync(TraderToken, "tools/call", """{"name":"search_kyc_notes","arguments":{"question":"source of funds"}}""",
+            toolName: "search_kyc_notes");
 
         Assert.Contains("Access forbidden: This tool requires authorization.", body);
         Assert.DoesNotContain("\"result\"", body);

@@ -15,5 +15,6 @@ public interface ITradingRepository
     Task<IReadOnlyList<SectorSummary>> GetPortfolioSummary(Guid accountKey, CancellationToken ct);
     Task<IReadOnlyList<KycNote>> SearchKycNotes(float[] embedding, string? clientName, CancellationToken ct);
     Task WriteAuditAsync(
-        string caller, string tool, string parameters, int? rows, int durationMs, bool success, string? error);
+        string caller, string tool, string parameters, int? rows, int durationMs, bool success, string? error,
+        string? host, string? toolCallId);
 }

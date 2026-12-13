@@ -48,7 +48,12 @@ internal static class McpServerApplication
         // AddAuthorizationFilters applies [Authorize(Roles = ...)] on a tool: a caller without the role doesn't see the
         // tool in tools/list, and calling it anyway is refused.
         builder.Services.AddAuthorization();
-        builder.Services.AddMcpServer().WithHttpTransport(http => http.Stateless = true).AddAuthorizationFilters().WithToolsFromAssembly();
+        // CallCorrelationFilter records which host sent each tool call, and the model's ID for it (Audit/CallCorrelation.cs).
+        builder.Services.AddMcpServer()
+            .WithHttpTransport(http => http.Stateless = true)
+            .AddAuthorizationFilters()
+            .WithRequestFilters(filters => filters.AddCallToolFilter(CallCorrelationFilter.Create))
+            .WithToolsFromAssembly();
 
         var application = builder.Build();
         application.Logger.LogInformation("Authentication mode: {Mode}", useEntra ? "Entra" : "StaticTokens");
@@ -85,6 +90,10 @@ internal static class McpServerApplication
 
         // After authentication, so each caller gets their own limit.
         application.UseRateLimiter();
+
+        // Only the 2026-07-28 protocol, so every call names its host. After the rate limiter, so a host stuck on an
+        // older revision can't retry without limit.
+        application.UseMiddleware<ProtocolVersionMiddleware>();
 
         var mcp = application.MapMcp("/mcp");
         if (useEntra)
