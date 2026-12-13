@@ -4,7 +4,7 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, v2, "release/*"]
   pull_request:
 
 # A new push cancels a run that's still going for the same branch or pull request.
