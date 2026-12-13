@@ -1,9 +1,10 @@
-# Local development database for the trading MCP demo.
+# Local development database for the trading MCP demo, and an optional Grafana for its logs.
 # Nothing in this file is deployed to Azure: in the cloud you create an Azure SQL Database in the
 # portal and run the same SQL scripts against it.
 #
 #   docker compose up -d --wait            start SQL Server and wait until it's healthy
 #   docker compose run --rm db-init        create the database (scripts 00 to 04), or update it (03 and 04)
+#   docker compose --profile observability up -d   also start Grafana (optional, http://localhost:3000)
 #   docker compose down                    stop (data is kept in the named volume)
 #   docker compose down -v                 stop AND delete all data
 
@@ -50,5 +51,20 @@ services:
       - ./sql:/sql:ro
       - ./docker:/init:ro
 
+  # Optional: Grafana, with Loki for logs, behind an OpenTelemetry collector, all in one container for development.
+  # Only starts when asked (profile "observability"). The MCP server sends its logs to port 4317; Grafana is on
+  # http://localhost:3000, user admin, password admin. Not for production.
+  grafana:
+    image: grafana/otel-lgtm:0.41.2
+    profiles: ["observability"]
+    container_name: trading-grafana
+    ports:
+      - "127.0.0.1:3000:3000"   # Grafana
+      - "127.0.0.1:4317:4317"   # OpenTelemetry (gRPC)
+      - "127.0.0.1:4318:4318"   # OpenTelemetry (HTTP)
+    volumes:
+      - grafana-data:/data
+
 volumes:
   sqlserver-2025-data:
+  grafana-data:

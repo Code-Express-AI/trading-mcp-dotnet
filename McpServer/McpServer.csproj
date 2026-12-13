@@ -18,6 +18,8 @@
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <!-- Microsoft.Data.SqlClient 8.0.0 pulls in Microsoft.Bcl.Cryptography 10.0.15, which has a known vulnerability. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
   </ItemGroup>
 
   <ItemGroup>

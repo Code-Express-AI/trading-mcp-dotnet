@@ -105,6 +105,15 @@ public class When_Mcp_Server_Application_Is_Built
     }
 
     [Fact]
+    public void it_should_explain_a_log_endpoint_that_is_not_a_url()
+    {
+        var exception = Assert.Throws<ServerConfigurationException>(() =>
+            McpServerApplication.Build([ConnectionString, Token, Role, "--OTEL_EXPORTER_OTLP_ENDPOINT=localhost:4317"]));
+
+        Assert.StartsWith("OTEL_EXPORTER_OTLP_ENDPOINT 'localhost:4317' isn't a URL.", exception.Message);
+    }
+
+    [Fact]
     public void it_should_fail_while_building_when_no_bearer_tokens_are_configured()
     {
         var exception = Assert.Throws<ServerConfigurationException>(() => McpServerApplication.Build([ConnectionString]));

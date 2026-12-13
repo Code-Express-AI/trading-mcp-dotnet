@@ -1,4 +1,6 @@
 using Microsoft.Data.SqlClient;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Resources;
 using TradingMcp.Audit;
 using TradingMcp.Auth;
 using TradingMcp.Rag;
@@ -10,6 +12,7 @@ internal static class McpServerApplication
 {
     private const string UserSecretsHint = "See docs/02-run-server-and-inspector.md for the user-secrets commands.";
     internal const int MaxRequestBodyBytes = 64 * 1024;
+    private const string OtlpEndpointSetting = "OTEL_EXPORTER_OTLP_ENDPOINT";
 
     public static WebApplication Build(string[] args)
     {
@@ -22,6 +25,8 @@ internal static class McpServerApplication
         // MCP tool calls are a few hundred bytes. Reject anything bigger than 64 KB before it's even parsed,
         // instead of Kestrel's default of 30 MB.
         builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = MaxRequestBodyBytes);
+
+        ExportLogsWithOpenTelemetry(builder);
 
         builder.Services.AddSingleton<Func<SqlConnection>>(_ => () => new SqlConnection(connectionString));
         builder.Services.AddHttpContextAccessor();
@@ -137,7 +142,43 @@ internal static class McpServerApplication
             used = true;
         }
 
+        if (string.IsNullOrWhiteSpace(configuration[OtlpEndpointSetting])
+            && values.GetValueOrDefault(OtlpEndpointSetting) is { Length: > 0 } otlpEndpoint)
+        {
+            configuration[OtlpEndpointSetting] = otlpEndpoint;
+            used = true;
+        }
+
         return used ? path : null;
+    }
+
+    // Sends every log line, with its fields (caller, host, tool call ID, request ID...), to an OpenTelemetry collector,
+    // which any SIEM can read. Off unless OTEL_EXPORTER_OTLP_ENDPOINT, OpenTelemetry's standard setting, is set. The
+    // quick start's .env points it at the optional Grafana container (docker compose --profile observability up -d);
+    // if that isn't running, the lines are simply dropped.
+    private static void ExportLogsWithOpenTelemetry(WebApplicationBuilder builder)
+    {
+        var endpoint = builder.Configuration[OtlpEndpointSetting];
+        if (string.IsNullOrWhiteSpace(endpoint))
+        {
+            return;
+        }
+
+        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var endpointUri) || endpointUri.Scheme is not ("http" or "https"))
+        {
+            throw new ServerConfigurationException(
+                $"{OtlpEndpointSetting} '{endpoint}' isn't a URL. Use the collector's OTLP address, e.g. http://localhost:4317, or leave it empty.");
+        }
+
+        builder.Services.AddOpenTelemetry()
+            .ConfigureResource(resource => resource.AddService("trading-mcp"))
+            .WithLogging(
+                logging => logging.AddOtlpExporter(otlp => otlp.Endpoint = endpointUri),
+                options =>
+                {
+                    options.IncludeScopes = true;
+                    options.IncludeFormattedMessage = true;
+                });
     }
 
     private static string RequireConnectionString(IConfiguration configuration)
