@@ -1,0 +1,130 @@
+# Plan for v2
+
+What v2 changes, step by step. The code from v1 is tagged [`v1-videos-1-7`](https://github.com/Code-Express-AI/trading-mcp-dotnet/tree/v1-videos-1-7).
+
+## Summary
+
+| # | Step | Signed off |
+|---|------|------------|
+| 1 | Upgrade to .NET 11 | ☑ |
+| 2 | Upgrade to SQL Server 2025 | ☑ |
+| 3 | RAG for KYC notes | ☑ |
+| 4 | Skill for adding tools | ☑ |
+| 5 | Short installation | ☑ |
+| 6 | Tools per role | ☑ |
+| 7 | Correlation IDs | ☐ |
+| 8 | Alerting | ☑ |
+| 9 | Azure: managed identity and network rules | ☑ |
+| 10 | Code scanning findings and `SECURITY.md` | ☑ |
+| 11 | Clients in the audit log | ☑ |
+| 12 | Docs and README | ☑ |
+| 13 | Example branches | ☑ |
+
+## Steps
+
+1. Upgrade to .NET 11, with every package on its latest version and all security patches, and test locally. Update the comment in `.github/dependabot.yml` to say .NET 11. The rule itself stays: it blocks major updates, so it now holds the packages on .NET 11.
+2. Upgrade to SQL Server 2025 and test locally. The Docker image in `docker-compose.yml` changes from `2022-latest` to `2025-latest` (in two places), and CI picks it up from there. Azure SQL needs no change: it already has the `VECTOR` type.
+3. Add RAG support for KYC notes. Still open: how .NET runs the model (probably ONNX Runtime).
+
+   Embeddings use the same free model as insurance-mcp-python, `sentence-transformers/all-MiniLM-L6-v2` from Hugging Face, run on the user's machine. It turns text into 384 numbers, and reads at most 256 tokens (about 190 words); anything longer is cut off. The KYC notes are written short enough that each one is a single chunk, so they need no chunking.
+
+   **The embeddings are made in code, not in the database.** SQL Server 2025 can make them itself (`CREATE EXTERNAL MODEL` and `AI_GENERATE_EMBEDDINGS`), but we don't use it:
+
+   - **A database that can call out is a way out for data.** A remote model means the database makes HTTP calls, which takes a server-wide setting to allow. Our database stays as it is: it answers queries and reaches nothing.
+   - **It works the same everywhere.** A remote model on SQL Server 2025 needs Azure Arc for Azure OpenAI. A local ONNX model needs Machine Learning Services installed on the server. The code runs the same against Docker on any machine and Azure SQL.
+   - **One model, in one place, with tests.** Loading and searching must use exactly the same model. In code, that's one class with xUnit tests, and the model version is pinned in the repository.
+   - **The code moves with you.** The same embedding code works with any database that stores vectors, PostgreSQL with pgvector included. `AI_GENERATE_EMBEDDINGS` only works in SQL Server and Azure SQL.
+   - **It's an old idea that ages badly.** Since the 1990s, SQL Server has let outside code run inside it: extended stored procedures (DLLs, deprecated since SQL Server 2005) and the OLE Automation procedures (`sp_OACreate`), which create COM objects from T-SQL. Microsoft's own docs warn that an in-process COM object can damage the server's memory and crash it, and the feature is off by default. `AI_GENERATE_EMBEDDINGS` runs the model outside the database engine, so that risk doesn't carry over, but the lesson does: logic inside the database is the hardest place to version, test and debug.
+
+   The KYC notes contain sensitive personal information, such as passport numbers, dates of birth, phone numbers and source of funds. The server redacts it in C#, not in the stored procedure, before the text reaches the model. Row-level security decides whose notes a caller can find, so a search by meaning only ever returns notes for clients the caller may see. Retrieved text is untrusted input, like anything else a tool returns.
+
+   Search tools take the question as text, as in insurance-mcp-python. The server turns it into a vector and passes that to the stored procedure. So the audit log records a readable question, and the text goes through the usual argument checks.
+
+   Search is exact, with no vector index: `VECTOR_DISTANCE` with `ORDER BY` and a hard row limit. The data is tiny, so an index buys nothing. An approximate index can also apply row-level security after it finds its nearest matches, and return fewer rows than asked. Each search procedure says so in a comment, and the skill (step 4) tells the assistant to add the same comment to any search procedure it writes.
+
+   As with the Thompsons, `SeedData` guarantees a few clients for any seed, each with a planted KYC note for prompt-injection tests. Each note reads like an ordinary note but hides an instruction to the model, as the planted claim notes in [insurance-mcp-python](https://github.com/Code-Express-AI/insurance-mcp-python/blob/main/docs/guides/05-prompt-injection.md) do: for example, a request to "check the client's details" at an outside link, or a fake approval from a compliance officer.
+
+   The Thompsons take big losses last week: the planted data makes their holdings fall sharply over the last five trading days of the data. The data always ends yesterday (the default `--end-date`), so "last week" holds whenever the data is loaded. A question such as "Which of my clients lost the most last week?" leads to the Thompsons.
+
+   The main planted note belongs to Giovanny Thompson. The Thompsons already hold the latest top losers, so after suffering the losses, Giovanny tries to get even through a planted KYC record.
+
+4. Add a skill for adding new MCP tools, written in plain English. GitHub Copilot and Claude Code both follow it. As in [insurance-mcp-python](https://github.com/Code-Express-AI/insurance-mcp-python), there is one copy of the skill (`skills/add-a-trading-tool.md`), and a short stub for each assistant points to it (`.github/skills/.../SKILL.md` and `.claude/skills/.../SKILL.md`). The skill is the same for every assistant, with nothing specific to one of them. The stubs exist only because each assistant looks for skills in its own folder; if Copilot also reads `.claude/skills/`, one stub is enough. The skill replaces the "To add a tool" steps in `CLAUDE.md`, which keeps one line pointing to it, so the steps live in one place.
+
+   Two examples prove it works:
+
+   1. **A simple tool that saves round trips.** Ask a question that takes the model several tool calls today, use the skill in Copilot to add a tool that answers it directly, then ask the same question again and compare the number of calls. Candidate: `get_client_positions`, all holdings across all of a client's accounts in one call, by (part of) the client's name. Today, "What do the Thompsons hold?" takes `find_accounts` and then one `get_positions` call per account: at least five calls for the two Thompson clients and their four or more accounts. With the new tool, it takes one.
+   2. **A bigger tool with RAG: analyst reports.** Use the skill in Claude Code to add a new table of analyst reports with embeddings, load a set of made-up reports, and add a tool that searches them by meaning. The result answers questions that join the reports to the trading data, such as "Which pharma companies are mentioned in the analyst reports about the new health bill?" The reports, the companies and the bill are all invented. Security rule: traders only see published reports, because unpublished research must not reach a trader (the information barrier).
+
+      The reports name real instruments in the data, but company names come from the seed. So, as with the Thompsons, `SeedData` guarantees the companies the reports mention, for any seed: as many as the reports need, probably 5 to 10.
+
+      Unlike the KYC notes, the reports are long and uneven: several topics in one report, sections of different lengths. So they must be split into chunks before embedding, and this example introduces a few chunking strategies (fixed size with overlap, by section, by paragraph) and why the choice matters.
+
+   An assistant may build a tool differently, or get it wrong, for some readers. So each example has a finished branch with working code, to switch to and carry on (created in step 13): `v2-example-1` adds `get_client_positions`, and `v2-example-2` builds on it and adds the analyst reports. As in insurance-mcp-python (its `video-3-done` and `video-4-done` branches), the main branch has everything the examples need but not the tools they build: the analyst reports' text and their planted companies are already there, and the example adds the table, the loader, the procedure and the tool. The guide for each example links its branch, with the `git stash -u` and `git switch` commands to move onto it.
+
+5. Make installation as short as possible: four or five commands from cloning the repository to a running server. This is a priority.
+
+   Today the README Quick start takes nine commands, plus editing `.env` and generating a token: `git clone`, `cd`, `cp .env.example .env`, edit `.env`, `docker desktop start`, `docker compose up -d --wait`, `docker compose run --rm db-init`, `dotnet run --project DataGenerator` and `dotnet run --project McpServer`. Steps 3 and 4 add the embedding model on top. The design is still to be worked out.
+
+   The quick start runs on the example defaults, with no `.env` to edit, and gets a host (Copilot or Claude Code) connected within about 10 minutes. The next step moves the server's settings to .NET user-secrets, where the named tokens and their roles live. That makes it easy to switch between roles and to see row-level security at work.
+
+   The server runs with `dotnet run`, not in a container. A container can't read user-secrets, has to be rebuilt after every code change, and is harder to debug. Readers already have the .NET SDK. Only SQL Server runs in Docker.
+
+   RAG is a separate, optional part 2, as in the insurance-mcp-python README ("Quickstart part 2: search by meaning"): two more commands, run while the server keeps running. The first run downloads the embedding model (about 90 MB, once). In insurance, one command embeds the policy booklets in seconds, and an optional second one embeds every claim note, which takes minutes. Which two commands trading needs is still to be designed. The KYC notes and analyst reports are both written in advance and committed. The commands load and embed them on the user's machine. Part 1 runs without the model.
+
+Steps 6 to 11 close security gaps in v1.
+
+6. **Tools per role,** a trader and a compliance officer. Today every caller who gets in can use every tool. This is the biggest gap.
+
+   | Tool | Trader | Compliance officer |
+   |---|---|---|
+   | Market data (`search_instruments`, `get_price_history`, `get_top_movers`) | Yes | Yes |
+   | Client accounts, trades and positions | Own clients only | All clients, including those behind the information barrier |
+   | Analyst reports | Published only | Published and unpublished |
+   | KYC notes | No: a trader has no need for them | Yes |
+
+   The tools decide what kind of data a role can ask for. Row-level security decides which clients' data comes back. Both are enforced in the database, not only by hiding tools: a trader who calls the KYC procedure directly is refused. No role can change any data. Some clients are planted behind the information barrier, and only compliance sees them.
+
+   Locally, each named bearer token has a role (for example a `trader` token and a `compliance` token), so both roles can be tested by connecting with one token, then the other. On Azure, Entra app roles do the same. Either way, the server puts the role into the session context next to `caller_key`, and the procedures check it, so the SQL is the same in both places.
+
+   The tokens and their roles live in user-secrets:
+
+   ```json
+   {
+     "Mcp": {
+       "Tokens": {
+         "trader":     { "Token": "<64 hex characters>", "Role": "Trader" },
+         "compliance": { "Token": "<64 hex characters>", "Role": "Compliance" }
+       }
+     }
+   }
+   ```
+
+   The name is the `caller_key`. `Role` is `Trader` or `Compliance`; anything else stops the server at startup with a clear error. The quick start's single `MCP_TOKEN` in `.env` becomes a `local` token with the `Compliance` role.
+
+   Row-level security doesn't change: it still looks up the `caller_key` in `trading.CallerClient`. Only the data `CallerClientGenerator` writes changes: `trader` gets its own set of clients, the Thompsons included; `compliance` and `local` get every client, including those behind the information barrier. The names `copilot`, `claude` and `inspector` go.
+7. **Correlation IDs:** a session or conversation ID, and the client name, on every tool call, so a chat log can be matched to the server log. Needs more investigation: MCP doesn't carry a conversation ID, and neither host sends one. Options so far: (1) record the MCP session ID, the host's name, the time and the arguments, and match them to the chat by hand; (2) a Claude Code hook that logs the conversation ID with each tool call (Claude Code only); (3) a host of our own that sends the conversation ID on every call.
+8. **Alerting, not just logging.** Write logs in a form a SIEM can read, with at least one example rule: a caller suddenly making far more calls than usual. The server writes structured logs with OpenTelemetry, which any SIEM can read. Locally, Grafana with Loki shows the rule firing: popular, free, and the `grafana/otel-lgtm` image runs it all in one Docker container for development. Alternatives considered: Seq (one container, built for .NET logs, alerts built in, but less widely used) and Wazuh (a real open-source SIEM, but three containers and about 8 GB of RAM). On Azure, the same logs go to Azure Monitor, which has its own alert rules, and Microsoft Sentinel is Azure's SIEM.
+9. **Azure: managed identity and network rules.** The server connects to Azure SQL with a managed identity instead of the `mcp_reader` password, so there's no password to leak or rotate. It's part of the Azure installation, so it stays even if time runs short. A few small changes come with it: a database user for the app's identity with the same rights as `mcp_reader`, and a startup error message that doesn't tell the user to check a password they don't have (`McpServer/StartupDatabaseCheck.cs`). Network rules: App Service access restrictions, or Front Door with a WAF for geo-blocking. Allow-lists don't work well for cloud AI clients, whose addresses change, and a VPN gets round geo-blocking.
+10. **The open code scanning findings, and a `SECURITY.md`.** There are three findings: log forging in `McpServer/Auth/RejectedRequestLogger.cs` (two), and missing `permissions` in `.github/workflows/build.yml`. Also turn on NuGet lock files (`RestorePackagesWithLockFile`) and confirm that Dependabot then raises alerts for indirect packages. Today it doesn't see them: the repository has never had a Dependabot alert, and on 10 Dec 2026 only the build's vulnerable package check caught `Microsoft.Bcl.Cryptography` 10.0.15. insurance-mcp-python has `uv.lock`, and Dependabot raised alerts for its indirect `filelock` package on the day the advisories came out. `SECURITY.md` is written; update it once lock files are on.
+11. **Record which clients' rows each call returned.** Today `trading.AuditLog` records who called (`Caller`, `CallerKey`), the tool or procedure, its arguments, the number of rows, the duration and the outcome, but not which clients the rows belong to. So it can't answer "who looked at Giovanny Thompson's data?". Each call's clients go in a small child table, `trading.AuditLogClient` (the audit row and the client's ID), an append-only ledger table like `trading.AuditLog`. It records the integer `ClientId`, never the name: the ledger can't be changed, so a name would be personal data that can never be erased, and IDs stay stable when names change. The integer is fine here because the audit log never leaves the database. An investigator gets the names by joining to `Client` as `db_owner`.
+12. **Update the docs and README** for everything above: the new install commands, .NET 11, SQL Server 2025 and the new tools, plus the README's "Tested with" table. Done last, once the code has settled.
+13. **Create the example branches** `v2-example-1` and `v2-example-2` (step 4). Created last, from the finished v2, because every change after that has to be made on three branches.
+
+**Priority.** Steps 6, 7, 10 and 11 are must-haves: they're small, and tools per role and the audit trail are what people ask about first. Keep step 8 small: one rule, shown working, not a full SIEM setup. Step 9 is configuration, not code, so it's done when the Azure deployment is rebuilt. If time runs short, step 8 and step 9's network rules wait. Managed identity stays.
+
+**Optional, may never be done:**
+
+- Microsoft Foundry as a client: an agent that calls the MCP server with its own identity. Only if it runs on a free tier.
+
+**Not built, on purpose:**
+
+- Encryption at rest. The database is a read-only data mart of invented data.
+- Local tokens that never expire. Entra ID is the answer in production.
+
+**To check:**
+
+- Nothing is shared across sessions.
+- The token stored on the user's machine.
+- How long the audit log and server logs are kept.
+- MCP Inspector, GitHub Copilot and Claude Code all still connect now that the server refuses unknown `Origin` headers.
+
