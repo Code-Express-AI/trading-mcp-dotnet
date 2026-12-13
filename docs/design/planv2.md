@@ -124,13 +124,35 @@ What v2 changes, step by step. The code from v1 is tagged [`v1-videos-1-7`](http
 
 5. Make installation as short as possible: four or five commands from cloning the repository to a running server. This is a priority.
 
-   Today the README Quick start takes nine commands, plus editing `.env` and generating a token: `git clone`, `cd`, `cp .env.example .env`, edit `.env`, `docker desktop start`, `docker compose up -d --wait`, `docker compose run --rm db-init`, `dotnet run --project DataGenerator` and `dotnet run --project McpServer`. Steps 3 and 4 add the embedding model on top. The design is still to be worked out.
+   Today the README Quick start takes nine commands, plus editing `.env` and generating a token. v2 takes seven, with Docker Desktop running and the .NET 11 SDK installed beforehand:
+
+   ```sh
+   git clone https://github.com/Code-Express-AI/trading-mcp-dotnet.git
+   cd trading-mcp-dotnet
+   cp .env.example .env
+   docker compose pull
+   docker compose up -d --wait
+   dotnet run --project DataGenerator
+   dotnet run --project McpServer
+   ```
+
+   - **`.env` is still copied, but not edited.** The example passwords and token work on your own machine, and the copy is the moment to explain what's in the file. `cp` works in Windows PowerShell 5.1 too, where it's an alias for `Copy-Item`.
+   - **The data generator creates the database if it's missing,** by running the same `sql/` scripts as `db-init`. So `db-init` leaves the quick start. It stays for updating an existing database (step 4) and for `RECREATE=1`.
+   - **`docker compose pull` is a step of its own.** It downloads the SQL Server 2025 image (2.2 GB, a few minutes the first time), so the wait has a step with its own explanation, and `up` then starts in seconds.
+   - **`docker desktop start` becomes a prerequisite** rather than a command.
+   - **Connecting a host:** the quick start ends with the `claude mcp add` command for Claude Code and the JSON block for Copilot, both with the example token filled in. Neither goes in the repository. Step 6 changes the tokens, so step 12 writes these last.
 
    The quick start runs on the example defaults, with no `.env` to edit, and gets a host (Copilot or Claude Code) connected within about 10 minutes. The next step moves the server's settings to .NET user-secrets, where the named tokens and their roles live. That makes it easy to switch between roles and to see row-level security at work.
 
    The server runs with `dotnet run`, not in a container. A container can't read user-secrets, has to be rebuilt after every code change, and is harder to debug. Readers already have the .NET SDK. Only SQL Server runs in Docker.
 
-   RAG is a separate, optional part 2, as in the insurance-mcp-python README ("Quickstart part 2: search by meaning"): two more commands, run while the server keeps running. The first run downloads the embedding model (about 90 MB, once). In insurance, one command embeds the policy booklets in seconds, and an optional second one embeds every claim note, which takes minutes. Which two commands trading needs is still to be designed. The KYC notes and analyst reports are both written in advance and committed. The commands load and embed them on the user's machine. Part 1 runs without the model.
+   RAG is a separate, optional part 2, as in the insurance-mcp-python README ("Quickstart part 2: search by meaning"): one more command, run while the server keeps running.
+
+   ```sh
+   dotnet run --project DataGenerator -- --embeddings-only
+   ```
+
+   Insurance needs two, because embedding its claim notes takes minutes; ours takes seconds. The first run downloads the embedding model (about 90 MB). Later runs check the files against their pinned hashes and skip the download. The KYC notes and analyst reports are written in advance and committed, and the command loads and embeds them on the user's machine. Part 1 runs without the model.
 
 Steps 6 to 11 close security gaps in v1.
 

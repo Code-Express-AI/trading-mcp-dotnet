@@ -8,7 +8,11 @@ internal static class EnvFile
 {
     private const string FileName = ".env";
 
-    public static string BuildDockerConnectionString(string startDirectory)
+    public static string BuildDockerConnectionString(string startDirectory) => ReadDockerSetup(startDirectory).ConnectionString;
+
+    // The connection string, plus what the data generator needs to create the database if it's missing: the sql
+    // folder next to the .env file, and the mcp_reader password (null if .env doesn't set it).
+    public static (string ConnectionString, LocalDatabase Local) ReadDockerSetup(string startDirectory)
     {
         var path = Find(startDirectory) ?? throw new EnvFileNotFoundException(startDirectory);
         var values = Read(path);
@@ -19,7 +23,7 @@ internal static class EnvFile
         }
 
         Console.WriteLine($"Using SA_PASSWORD from {path}");
-        return new SqlConnectionStringBuilder
+        var connectionString = new SqlConnectionStringBuilder
         {
             DataSource = "localhost,1433",
             InitialCatalog = "TradingDemo",
@@ -29,6 +33,11 @@ internal static class EnvFile
             TrustServerCertificate = true,
             ConnectTimeout = 5
         }.ConnectionString;
+
+        var readerPassword = values.GetValueOrDefault("MCP_READER_PASSWORD");
+        return (connectionString, new LocalDatabase(
+            Path.Combine(Path.GetDirectoryName(path)!, "sql"),
+            string.IsNullOrWhiteSpace(readerPassword) ? null : readerPassword));
     }
 
     // Searches upwards, so it works from the repository root or from the DataGenerator folder.

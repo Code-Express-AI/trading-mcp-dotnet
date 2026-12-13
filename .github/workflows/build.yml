@@ -27,11 +27,10 @@ jobs:
       - name: Build
         run: dotnet build XTests/XTests.csproj
 
-      - name: Start SQL Server and create the database
+      - name: Start SQL Server
         run: |
           cp .env.example .env
           docker compose up -d --wait
-          docker compose run --rm db-init
 
       # The embedding model (about 90 MB) is downloaded once and kept between runs. The key changes when
       # ModelDownloader.cs pins a different model, so a new model is never mixed with an old cache.
@@ -41,8 +40,13 @@ jobs:
           path: .cache
           key: embedding-model-${{ hashFiles('DataGenerator/Rag/ModelDownloader.cs') }}
 
-      - name: Load the synthetic data and the KYC note embeddings
-        run: dotnet run --project DataGenerator --no-build -- --reset --all
+      # As in the quick start, the data generator creates the database itself.
+      - name: Create the database and load the data and the KYC note embeddings
+        run: dotnet run --project DataGenerator --no-build -- --all
+
+      # db-init on an existing database reruns 03 and 04 (the skill's update path). It must keep the data.
+      - name: Update the database
+        run: docker compose run --rm db-init
 
       - name: Run all tests
         run: dotnet test XTests/XTests.csproj --no-build

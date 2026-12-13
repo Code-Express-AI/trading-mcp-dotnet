@@ -59,6 +59,10 @@ internal sealed record GeneratorOptions
     public DateTime EndDate { get; init; }
     public string ModelDirectory { get; init; } = "";
 
+    // Set only for the local Docker setup (.env), where the data generator creates the database if it's missing.
+    // Never for a connection string given as an argument or in TRADING_DB_CONNECTION, such as Azure SQL.
+    public LocalDatabase? LocalDatabase { get; init; }
+
     public static GeneratorOptions Parse(string[] args, string? environmentConnectionString, DateTime today, string currentDirectory)
     {
         var namedOptions = ParseNamedOptions(args.Where(IsNamedOption));
@@ -76,8 +80,9 @@ internal sealed record GeneratorOptions
             throw new InvalidOptionsException("--reset deletes the data before loading it, so use it with --data-only or --all, not --embeddings-only.");
         }
 
-        return new GeneratorOptions
+        var options = new GeneratorOptions
         {
+            ConnectionString = "",
             Mode = mode,
             Reset = reset,
             Seed = ParseInteger(namedOptions, "seed", defaultValue: 42, minimum: 0, maximum: int.MaxValue),
@@ -86,10 +91,12 @@ internal sealed record GeneratorOptions
             Years = ParseInteger(namedOptions, "years", defaultValue: 3, minimum: 1, maximum: 10),
             TradesPerAccount = ParseInteger(namedOptions, "trades-per-account", defaultValue: 40, minimum: 2, maximum: 1_000),
             EndDate = ParseEndDate(namedOptions, today),
-            ModelDirectory = Path.Combine(currentDirectory, ".cache", "all-MiniLM-L6-v2"),
-            // Last, so mistakes in the other options are reported before looking for a .env file.
-            ConnectionString = ResolveConnectionString(positionalArguments.FirstOrDefault(), environmentConnectionString, currentDirectory)
+            ModelDirectory = Path.Combine(currentDirectory, ".cache", "all-MiniLM-L6-v2")
         };
+
+        // Last, so mistakes in the other options are reported before looking for a .env file.
+        var (connectionString, localDatabase) = ResolveConnectionString(positionalArguments.FirstOrDefault(), environmentConnectionString, currentDirectory);
+        return options with { ConnectionString = connectionString, LocalDatabase = localDatabase };
     }
 
     public static bool IsHelpRequested(string[] args) => args.Contains("--help") || args.Contains("-h");
@@ -115,11 +122,12 @@ internal sealed record GeneratorOptions
     }
 
     // An argument wins, then the TRADING_DB_CONNECTION environment variable, then the Docker setup's .env file.
-    private static string ResolveConnectionString(string? argument, string? environmentConnectionString, string currentDirectory)
+    private static (string ConnectionString, LocalDatabase? Local) ResolveConnectionString(
+        string? argument, string? environmentConnectionString, string currentDirectory)
     {
-        var connectionString = !string.IsNullOrWhiteSpace(argument) ? argument
-            : !string.IsNullOrWhiteSpace(environmentConnectionString) ? environmentConnectionString
-            : EnvFile.BuildDockerConnectionString(currentDirectory);
+        var (connectionString, localDatabase) = !string.IsNullOrWhiteSpace(argument) ? (argument, null)
+            : !string.IsNullOrWhiteSpace(environmentConnectionString) ? (environmentConnectionString, null)
+            : EnvFile.ReadDockerSetup(currentDirectory);
 
         if (Regex.IsMatch(connectionString, "<[A-Za-z_]+>"))
         {
@@ -137,7 +145,7 @@ internal sealed record GeneratorOptions
             throw new InvalidOptionsException($"The connection string isn't valid: {exception.Message}");
         }
 
-        return connectionString;
+        return (connectionString, localDatabase);
     }
 
     private static LoadMode ParseMode(Dictionary<string, string?> options)
@@ -221,3 +229,6 @@ internal enum LoadMode
     EmbeddingsOnly,
     All
 }
+
+// Where the local Docker setup keeps the SQL scripts, and the mcp_reader password 02_security.sql needs.
+internal sealed record LocalDatabase(string SqlDirectory, string? ReaderPassword);

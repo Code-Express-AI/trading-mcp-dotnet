@@ -37,6 +37,11 @@ internal sealed class DataLoader(
         {
             return await LoadAsync(options);
         }
+        catch (InvalidOptionsException exception)
+        {
+            await errorOutput.WriteLineAsync(exception.Message);
+            return ExitCodes.InvalidOptions;
+        }
         catch (SqlException exception)
         {
             await errorOutput.WriteLineAsync(DatabaseErrorMessages.Describe(exception, options.ConnectionString));
@@ -52,6 +57,11 @@ internal sealed class DataLoader(
 
     private async Task<int> LoadAsync(GeneratorOptions options)
     {
+        if (options.LocalDatabase is not null)
+        {
+            await DatabaseCreator.CreateIfMissingAsync(options.ConnectionString, options.LocalDatabase, output);
+        }
+
         var seeder = createSeeder(options.ConnectionString);
 
         // Checked before generating, so a bad connection fails in seconds rather than after the data is built.
