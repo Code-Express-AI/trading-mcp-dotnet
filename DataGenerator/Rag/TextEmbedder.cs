@@ -21,6 +21,10 @@ internal sealed class TextEmbedder(string modelDirectory) : IDisposable
     public bool IsModelDownloaded =>
         File.Exists(Path.Combine(modelDirectory, "model.onnx")) && File.Exists(Path.Combine(modelDirectory, "vocab.txt"));
 
+    // Tokens the model would read, [CLS] and [SEP] included, for MarkdownChunker. Only this copy has it: the server
+    // never chunks.
+    public int CountTokens(string text) => LoadModel().Tokenizer.EncodeToIds(text).Count;
+
     public float[] Embed(string text)
     {
         var (tokenizer, session) = LoadModel();

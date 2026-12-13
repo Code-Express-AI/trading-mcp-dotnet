@@ -1,5 +1,7 @@
 #!/bin/bash
-# Creates the demo database and runs the SQL scripts in order. Runs inside the db-init container.
+# Creates the demo database and runs the SQL scripts in order. On a database that already exists, it updates it
+# instead: it runs the two scripts that are safe to run again (03 and 04), keeping the data and the audit log.
+# Runs inside the db-init container.
 set -euo pipefail
 
 DB="TradingDemo"
@@ -11,8 +13,14 @@ exists=$(run -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.databases WHE
 
 if [ "$exists" = "1" ]; then
   if [ "${RECREATE:-0}" != "1" ]; then
-    echo "Database '$DB' already exists. Nothing to do."
-    echo "To delete it and start again:  docker compose run --rm -e RECREATE=1 db-init"
+    echo "Database '$DB' already exists. Updating its procedures and added tables (the data is kept)..."
+    echo "Running 03_procedures.sql..."
+    run -d "$DB" -i /sql/03_procedures.sql
+    echo "Running 04_added_tables.sql..."
+    run -d "$DB" -i /sql/04_added_tables.sql
+    echo
+    echo "Done. Restart the MCP server to pick up any new tools."
+    echo "To delete the database and start again instead:  docker compose run --rm -e RECREATE=1 db-init"
     exit 0
   fi
   echo "RECREATE=1: dropping database '$DB'..."
@@ -31,6 +39,9 @@ run -d "$DB" -i /sql/02_security.sql
 
 echo "Running 03_procedures.sql..."
 run -d "$DB" -i /sql/03_procedures.sql
+
+echo "Running 04_added_tables.sql..."
+run -d "$DB" -i /sql/04_added_tables.sql
 
 cat <<EOF
 

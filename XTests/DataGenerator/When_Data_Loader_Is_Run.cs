@@ -1,6 +1,7 @@
 using TradingDataGenerator;
 using TradingDataGenerator.Database;
 using TradingDataGenerator.Models;
+using TradingDataGenerator.Rag;
 
 namespace XTests.DataGenerator;
 
@@ -177,7 +178,7 @@ public class When_Data_Loader_Is_Run : IDisposable
         var exitCode = await loader.RunAsync(["--embeddings-only"], ConnectionString, _directory.Path);
 
         Assert.Equal(ExitCodes.Success, exitCode);
-        Assert.Contains("Every KYC note already has an embedding.", _output.ToString());
+        Assert.Contains("All KYC notes already have embeddings.", _output.ToString());
     }
 
     [Fact]
@@ -192,15 +193,36 @@ public class When_Data_Loader_Is_Run : IDisposable
         Assert.StartsWith("Couldn't download the embedding model: No such host is known.", _errorOutput.ToString());
     }
 
-    private static Task<Func<string, float[]>> FailIfEmbedderLoaded(string modelDirectory) =>
+    [Fact]
+    public async Task it_should_load_missing_text_from_files_before_embedding_it_without_redacting()
+    {
+        var seeder = new FakeDatabaseSeeder(containsData: true) { NotesWithoutEmbeddings = [(3, "Report dated 2026-01-05.")] };
+        var embeddedTexts = new List<string>();
+        int? countedTokens = null;
+        EmbeddedTable reports = new("analyst reports", "trading.AnalystReportChunk", "AnalystReportChunkId", "ChunkText", Redact: false,
+            LoadMissingText: (_, countTokens) => { countedTokens = countTokens("four"); return Task.CompletedTask; });
+        var loader = new DataLoader(_ => seeder, _output, _errorOutput, FakeEmbedder(embeddedTexts), [reports]);
+
+        var exitCode = await loader.RunAsync(["--embeddings-only"], ConnectionString, _directory.Path);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(["trading.AnalystReportChunk"], seeder.TablesLoaded);
+        Assert.Equal(4, countedTokens);
+        Assert.Equal(["Report dated 2026-01-05."], embeddedTexts);
+        Assert.Contains("Done. 1 analyst reports can now be searched by meaning.", _output.ToString());
+    }
+
+    private static Task<LoadedModel> FailIfEmbedderLoaded(string modelDirectory) =>
         throw new InvalidOperationException("The embedding model shouldn't be loaded.");
 
-    private static Func<string, Task<Func<string, float[]>>> FakeEmbedder(List<string> embeddedTexts) =>
-        _ => Task.FromResult<Func<string, float[]>>(text =>
-        {
-            embeddedTexts.Add(text);
-            return new float[384];
-        });
+    private static Func<string, Task<LoadedModel>> FakeEmbedder(List<string> embeddedTexts) =>
+        _ => Task.FromResult(new LoadedModel(
+            text =>
+            {
+                embeddedTexts.Add(text);
+                return new float[384];
+            },
+            text => text.Length));
 
     private sealed class FakeDatabaseSeeder(bool containsData = false) : IDatabaseSeeder
     {
@@ -218,10 +240,18 @@ public class When_Data_Loader_Is_Run : IDisposable
             return Task.CompletedTask;
         }
 
-        public Task<IReadOnlyList<(int KycNoteId, string Note)>> GetKycNotesWithoutEmbeddingsAsync() =>
+        public Task<IReadOnlyList<(int Id, string Text)>> GetTextsWithoutEmbeddingsAsync(EmbeddedTable table) =>
             Task.FromResult<IReadOnlyList<(int, string)>>(NotesWithoutEmbeddings);
 
-        public Task SaveEmbeddingAsync(int kycNoteId, float[] embedding)
+        public List<string> TablesLoaded { get; } = [];
+
+        public async Task LoadMissingTextAsync(EmbeddedTable table, Func<string, int> countTokens)
+        {
+            TablesLoaded.Add(table.Table);
+            await table.LoadMissingText!(null!, countTokens);
+        }
+
+        public Task SaveEmbeddingAsync(EmbeddedTable table, int kycNoteId, float[] embedding)
         {
             SavedEmbeddings.Add(kycNoteId);
             return Task.CompletedTask;

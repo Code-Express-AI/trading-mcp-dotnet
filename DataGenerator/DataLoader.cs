@@ -5,13 +5,14 @@ using TradingDataGenerator.Rag;
 
 namespace TradingDataGenerator;
 
-// loadEmbedder takes the model directory and returns the function that embeds a text. Tests pass a fake;
-// by default it downloads the model if needed and loads it.
+// loadModel takes the model directory and returns the model's two functions. Tests pass a fake; by default it
+// downloads the model if needed and loads it. embeddedTables defaults to EmbeddedTables.All; tests pass their own.
 internal sealed class DataLoader(
     Func<string, IDatabaseSeeder> createSeeder,
     TextWriter output,
     TextWriter errorOutput,
-    Func<string, Task<Func<string, float[]>>>? loadEmbedder = null)
+    Func<string, Task<LoadedModel>>? loadModel = null,
+    IReadOnlyList<EmbeddedTable>? embeddedTables = null)
 {
     public async Task<int> RunAsync(string[] args, string? environmentConnectionString, string currentDirectory)
     {
@@ -64,7 +65,7 @@ internal sealed class DataLoader(
                 return ExitCodes.NoDataToEmbed;
             }
 
-            return await EmbedKycNotesAsync(seeder, options.ModelDirectory);
+            return await EmbedAsync(seeder, options.ModelDirectory);
         }
 
         if (databaseContainsData && !options.Reset)
@@ -77,34 +78,49 @@ internal sealed class DataLoader(
         var data = SyntheticData.Generate(options);
         await seeder.SeedAsync(data, clearExistingData: databaseContainsData);
         return options.Mode == LoadMode.All
-            ? await EmbedKycNotesAsync(seeder, options.ModelDirectory)
+            ? await EmbedAsync(seeder, options.ModelDirectory)
             : ExitCodes.Success;
     }
 
-    // Embeds the redacted text, never the original, so a vector can't reveal a passport number either.
-    private async Task<int> EmbedKycNotesAsync(IDatabaseSeeder seeder, string modelDirectory)
+    // Loads any missing text, then fills every empty embedding, in the tables EmbeddedTables lists. The model is only
+    // loaded if there's work to do.
+    private async Task<int> EmbedAsync(IDatabaseSeeder seeder, string modelDirectory)
     {
-        var notes = await seeder.GetKycNotesWithoutEmbeddingsAsync();
-        if (notes.Count == 0)
+        LoadedModel? model = null;
+        foreach (var table in embeddedTables ?? EmbeddedTables.All)
         {
-            await output.WriteLineAsync("Every KYC note already has an embedding.");
-            return ExitCodes.Success;
+            if (table.LoadMissingText is not null)
+            {
+                model ??= await (loadModel ?? LoadModelAsync)(modelDirectory);
+                await seeder.LoadMissingTextAsync(table, model.CountTokens);
+            }
+
+            var texts = await seeder.GetTextsWithoutEmbeddingsAsync(table);
+            if (texts.Count == 0)
+            {
+                await output.WriteLineAsync($"All {table.Description} already have embeddings.");
+                continue;
+            }
+
+            model ??= await (loadModel ?? LoadModelAsync)(modelDirectory);
+            await output.WriteLineAsync($"Embedding {texts.Count:N0} {table.Description}...");
+            foreach (var (id, text) in texts)
+            {
+                await seeder.SaveEmbeddingAsync(table, id, model.Embed(table.Redact ? Redactor.Redact(text) : text));
+            }
+
+            await output.WriteLineAsync($"Done. {texts.Count:N0} {table.Description} can now be searched by meaning.");
         }
 
-        var embed = await (loadEmbedder ?? LoadEmbedderAsync)(modelDirectory);
-        await output.WriteLineAsync($"Embedding {notes.Count:N0} KYC notes...");
-        foreach (var (kycNoteId, note) in notes)
-        {
-            await seeder.SaveEmbeddingAsync(kycNoteId, embed(Redactor.Redact(note)));
-        }
-
-        await output.WriteLineAsync($"Done. {notes.Count:N0} KYC notes can now be searched by meaning.");
         return ExitCodes.Success;
     }
 
-    private async Task<Func<string, float[]>> LoadEmbedderAsync(string modelDirectory)
+    private async Task<LoadedModel> LoadModelAsync(string modelDirectory)
     {
         await ModelDownloader.EnsureDownloadedAsync(modelDirectory, output);
-        return new TextEmbedder(modelDirectory).Embed;
+        var embedder = new TextEmbedder(modelDirectory);
+        return new LoadedModel(embedder.Embed, embedder.CountTokens);
     }
 }
+
+internal sealed record LoadedModel(Func<string, float[]> Embed, Func<string, int> CountTokens);

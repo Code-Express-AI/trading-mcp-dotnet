@@ -15,9 +15,13 @@ internal static class PlantedLosses
     // Each day's close as a share of the day before, from the fifth-to-last trading day to the last: about -34% in all.
     private static readonly double[] DailyFalls = [0.93, 0.91, 0.94, 0.90, 0.92];
 
-    // The first share in each currency, so every Thompson account can hold one in its own currency.
+    // The first share in each currency, so every Thompson account can hold one in its own currency. Not one of the
+    // planted pharma companies, unless a currency has nothing else: the analyst reports tell their own story.
     public static IReadOnlySet<int> CrashingInstruments(IReadOnlyList<Instrument> instruments) =>
-        instruments.GroupBy(instrument => instrument.Currency).Select(group => group.First().Id).ToHashSet();
+        instruments.OrderBy(instrument => SeedData.IsPlantedCompany(instrument))
+            .GroupBy(instrument => instrument.Currency)
+            .Select(group => group.First().Id)
+            .ToHashSet();
 
     // How the close on this day compares with the day before, or null for an ordinary day.
     public static double? DailyFall(int dayIndex, int dayCount) =>

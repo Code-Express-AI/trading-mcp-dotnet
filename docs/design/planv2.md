@@ -89,10 +89,32 @@ What v2 changes, step by step. The code from v1 is tagged [`v1-videos-1-7`](http
 
 4. Add a skill for adding new MCP tools, written in plain English. GitHub Copilot and Claude Code both follow it. As in [insurance-mcp-python](https://github.com/Code-Express-AI/insurance-mcp-python), there is one copy of the skill (`skills/add-a-trading-tool.md`), and a short stub for each assistant points to it (`.github/skills/.../SKILL.md` and `.claude/skills/.../SKILL.md`). The skill is the same for every assistant, with nothing specific to one of them. The stubs exist only because each assistant looks for skills in its own folder; if Copilot also reads `.claude/skills/`, one stub is enough. The skill replaces the "To add a tool" steps in `CLAUDE.md`, which keeps one line pointing to it, so the steps live in one place.
 
+   The skill follows insurance's shape but at about half the length: one line per rule, and each step's heading says when to skip it, so a tool that reads existing tables skips the table and RAG steps. The steps:
+
+   1. **Never.** No write tools, no dynamic SQL, no grant on a table or a whole schema, no integer ID in or out, no change to an existing tool or to security unless asked, no real data, no weakening a test. If the request needs one, stop and explain.
+   2. **Plan, then wait.** The tool's name, its arguments and their limits, the columns and row limit it returns, whether it needs a new table, and the closest existing procedure to copy.
+   3. **A new table** (skip if it reads existing tables). `<Name>Id INT IDENTITY` is the primary key, for joins inside the database only. If a tool returns or looks up the row, add `<Name>Key UNIQUEIDENTIFIER DEFAULT NEWID()`, never `NEWSEQUENTIALID()`, which can be guessed. Client data gets a filter predicate in the row-level security policy. The data comes from the data generator, or from files (step 4).
+   4. **Search by meaning** (skip unless it's RAG). A `VECTOR(384) NULL` column, one line in `DataGenerator/Rag/EmbeddedTables.cs`, redaction if the text holds personal details, and the exact-search comment in the procedure. Markdown files are split with `MarkdownChunker` and loaded by the line's `LoadMissingText`, so `--embeddings-only` loads and embeds them with no `--reset`.
+   5. **The procedure and its grant.** It takes keys and returns keys, and returns a key only when another tool takes it as input.
+   6. **The C# tool.** The description the model reads, the argument checks, one repository call.
+   7. **Tests.** The permissions list, the tool calls, the repository call, and row-level security for client data.
+   8. **Check.** Build and run the tests.
+   9. **Hand over.** A checklist for the human, and the commands to run.
+
+   **Updating the database, not rebuilding it.** `docker compose run --rm db-init` on an existing database runs the two scripts that are safe to run again: `03_procedures.sql` (all `CREATE OR ALTER`) and a new `04_added_tables.sql`, where every added table and its row-level security predicate are created only if missing. Data, embeddings and the audit log are kept. Rows from the data generator then need `--reset --all`, which keeps the audit log; text from files needs only `--embeddings-only`. `RECREATE=1` still starts from scratch.
+
+   **Built before the skill, so the examples don't invent them:** the embedding step works from the list in `EmbeddedTables.cs`, and `MarkdownChunker` splits markdown for the model. The chunker is a compromise that holds up without being clever: split at `##` headings, fill chunks with whole paragraphs up to 200 tokens counted with the model's tokenizer, split anything longer at sentence ends, and start every chunk with "Title > Heading". No overlap between chunks. The examples are about a new table, loader, procedure and tool, not about chunking, and the guide says the chunker was already there.
+
+   The analyst reports are markdown files with front matter: title, author, date (`daysBeforeEnd`, as the KYC notes do), status (Draft or Published) and sector, one of the generator's sectors. They're about sectors, not single companies, except three pharma companies the generator guarantees for any seed (Brightwater, Glenhaven and Thornbury Pharma), named in the reports on the invented Medicine Access Bill.
+
    Two examples prove it works:
 
    1. **A simple tool that saves round trips.** Ask a question that takes the model several tool calls today, use the skill in Copilot to add a tool that answers it directly, then ask the same question again and compare the number of calls. Candidate: `get_client_positions`, all holdings across all of a client's accounts in one call, by (part of) the client's name. Today, "What do the Thompsons hold?" takes `find_accounts` and then one `get_positions` call per account: at least five calls for the two Thompson clients and their four or more accounts. With the new tool, it takes one.
    2. **A bigger tool with RAG: analyst reports.** Use the skill in Claude Code to add a new table of analyst reports with embeddings, load a set of made-up reports, and add a tool that searches them by meaning. The result answers questions that join the reports to the trading data, such as "Which pharma companies are mentioned in the analyst reports about the new health bill?" The reports, the companies and the bill are all invented. Security rule: traders only see published reports, because unpublished research must not reach a trader (the information barrier).
+
+      The prompt for Claude Code:
+
+      > Use the add-a-trading-tool skill to add analyst reports that can be searched by meaning. The reports are the markdown files in `DataGenerator/Data/AnalystReports/`, one report per file. The front matter at the top of each file gives its title, author, date, status (Draft or Published) and sector. Load them into new tables, a report and its chunks, and embed the chunks. Then add a tool, `search_analyst_reports`, that takes a question and returns the closest chunks, each with its report's title, date, status and sector. Traders may only find published reports; compliance can find them all.
 
       The reports name real instruments in the data, but company names come from the seed. So, as with the Thompsons, `SeedData` guarantees the companies the reports mention, for any seed: as many as the reports need, probably 5 to 10.
 

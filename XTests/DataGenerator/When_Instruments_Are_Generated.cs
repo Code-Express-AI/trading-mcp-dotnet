@@ -16,6 +16,18 @@ public class When_Instruments_Are_Generated
         Assert.All(instruments, instrument => Assert.InRange(instrument.StartPrice, 5, 600));
     }
 
+    [Theory]
+    [InlineData(1234)]
+    [InlineData(42)]
+    public void it_should_always_start_with_the_three_planted_pharma_companies(int seed)
+    {
+        var instruments = InstrumentGenerator.Generate(new Random(seed), 10);
+
+        Assert.Equal(
+            [("BRIP", "Brightwater Pharma", "Healthcare"), ("GLEP", "Glenhaven Pharma", "Healthcare"), ("THOP", "Thornbury Pharma", "Healthcare")],
+            instruments.Take(3).Select(instrument => (instrument.Ticker, instrument.Name, instrument.Sector)));
+    }
+
     [Fact]
     public void it_should_be_able_to_generate_every_possible_company()
     {

@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using TradingDataGenerator.Models;
+using TradingDataGenerator.Rag;
 
 namespace TradingDataGenerator.Database;
 
@@ -77,29 +78,37 @@ internal sealed class DatabaseSeeder(string connectionString) : IDatabaseSeeder
         await BulkInsertAsync(connection, transaction, "trading.KycNote", CreateKycNoteTable(data.KycNotes), keepIdentity: false);
     }
 
-    public async Task<IReadOnlyList<(int KycNoteId, string Note)>> GetKycNotesWithoutEmbeddingsAsync()
+    // The table and column names come from the fixed list in EmbeddedTables, never from input, and the data generator
+    // runs as the database owner, not as mcp_reader. The values still go in as parameters.
+    public async Task<IReadOnlyList<(int Id, string Text)>> GetTextsWithoutEmbeddingsAsync(EmbeddedTable table)
     {
         await using var connection = await OpenConnectionAsync();
         await using var command = new SqlCommand(
-            "SELECT KycNoteId, Note FROM trading.KycNote WHERE Embedding IS NULL ORDER BY KycNoteId", connection);
+            $"SELECT {table.IdColumn}, {table.TextColumn} FROM {table.Table} WHERE Embedding IS NULL ORDER BY {table.IdColumn}", connection);
         await using var reader = await command.ExecuteReaderAsync();
-        var notes = new List<(int, string)>();
+        var texts = new List<(int, string)>();
         while (await reader.ReadAsync())
         {
-            notes.Add((reader.GetInt32(0), reader.GetString(1)));
+            texts.Add((reader.GetInt32(0), reader.GetString(1)));
         }
 
-        return notes;
+        return texts;
+    }
+
+    public async Task LoadMissingTextAsync(EmbeddedTable table, Func<string, int> countTokens)
+    {
+        await using var connection = await OpenConnectionAsync();
+        await table.LoadMissingText!(connection, countTokens);
     }
 
     // The vector goes in as a JSON array, which SQL Server converts to VECTOR(384).
-    public async Task SaveEmbeddingAsync(int kycNoteId, float[] embedding)
+    public async Task SaveEmbeddingAsync(EmbeddedTable table, int id, float[] embedding)
     {
         await using var connection = await OpenConnectionAsync();
         await using var command = new SqlCommand(
-            "UPDATE trading.KycNote SET Embedding = CAST(@Embedding AS VECTOR(384)) WHERE KycNoteId = @KycNoteId", connection);
+            $"UPDATE {table.Table} SET Embedding = CAST(@Embedding AS VECTOR(384)) WHERE {table.IdColumn} = @Id", connection);
         command.Parameters.AddWithValue("@Embedding", JsonSerializer.Serialize(embedding));
-        command.Parameters.AddWithValue("@KycNoteId", kycNoteId);
+        command.Parameters.AddWithValue("@Id", id);
         await command.ExecuteNonQueryAsync();
     }
 

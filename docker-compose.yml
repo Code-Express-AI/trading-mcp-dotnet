@@ -3,7 +3,7 @@
 # portal and run the same SQL scripts against it.
 #
 #   docker compose up -d --wait            start SQL Server and wait until it's healthy
-#   docker compose run --rm db-init        create the database and run the SQL scripts (00 to 03)
+#   docker compose run --rm db-init        create the database (scripts 00 to 04), or update it (03 and 04)
 #   docker compose down                    stop (data is kept in the named volume)
 #   docker compose down -v                 stop AND delete all data
 

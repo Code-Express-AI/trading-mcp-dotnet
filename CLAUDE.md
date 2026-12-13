@@ -11,7 +11,7 @@ Choose the simplest readable solution that solves the real problem (KISS). Don't
 - `McpServer/` is the ASP.NET Core minimal API that hosts the MCP server. It contains tools, the repository, authentication, rate limiting and auditing.
 - `DataGenerator/` is a console app that generates synthetic trading data and loads it into the database.
 - `XTests/` holds the xUnit tests: unit tests in `DataGenerator/` and `McpServer/`, and integration tests against the Docker SQL Server in `Integration/`.
-- `sql/` holds the database scripts. Run them in order: `00` creates the database, `01` the schema, `02` the security setup, `03` the stored procedures and final permissions.
+- `sql/` holds the database scripts. Run them in order: `00` creates the database, `01` the schema, `02` the security setup, `03` the stored procedures and final permissions, `04` the tables added since. On an existing database, `docker compose run --rm db-init` runs `03` and `04` again, keeping the data.
 - `docker/` and `docker-compose.yml` run the local SQL Server container and the `db-init` job.
 - `docs/` holds the step-by-step guides that the README links to.
 
@@ -32,12 +32,7 @@ dotnet run --project McpServer                                       # run the s
 
 Each tool checks its arguments, then calls `IAuditService.RunAsync` → `ITradingRepository` → one stored procedure in the `mcp` schema. Every connection the repository opens sets the caller, read-only, in the session context: `caller` (the readable name) and `caller_key` (the token name, or the Entra `oid`), which row-level security uses.
 
-To add a tool:
-
-1. Add a `CREATE OR ALTER PROCEDURE mcp.<Name>` to `sql/03_procedures.sql`, and a `GRANT EXECUTE ON mcp.<Name> TO mcp_reader;` line to the list at the end of the file. Start it with the two lines every read procedure has, which record the call with `trading.RecordProcedureCall`. Return fixed columns (GUID keys, never integer IDs), enforce a hard row limit and avoid dynamic SQL. For checks only the database can make (an unknown ticker or account), use `THROW 5000x, N'<message for the model>', 1;`. The server passes those messages to the model.
-2. Add the method to `ITradingRepository` and `TradingRepository`, as a single `QueryAsync` call.
-3. Add the tool to `McpServer/Tools/TradingTools.cs` with `[McpServerTool(Name = "snake_case", ReadOnly = true)]` and a clear `[Description]`. The model reads the descriptions to decide which tool to call, so they matter. Check the arguments at the top of the audit lambda with `ToolArguments.Require(...)`, with messages that tell the model what to do instead. Pass free-text arguments through `ToolArguments.RequirePlainText`, and allow only letters and digits in tickers: the SQL collation ignores some characters that .NET counts. Never let a bad argument quietly return an empty result.
-4. Add unit tests in `XTests/McpServer/`, and a call to the new procedure in `XTests/Integration/When_Trading_Repository_Is_Queried.cs`. Add its `GRANT EXECUTE` line to the expected list in `XTests/Integration/When_Mcp_Reader_Permissions_Are_Listed.cs`.
+To add a tool, or a table for one, follow the skill in `skills/add-a-trading-tool.md`.
 
 ## Tests
 

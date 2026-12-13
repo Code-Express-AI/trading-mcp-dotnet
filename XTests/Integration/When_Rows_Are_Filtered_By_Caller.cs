@@ -34,6 +34,7 @@ public class When_Rows_Are_Filtered_By_Caller : IAsyncLifetime
         await IntegrationDatabase.RunScriptAsync("02_security.sql", admin,
             script => script.Replace("$(MCP_READER_PASSWORD)", IntegrationDatabase.ReaderPassword));
         await IntegrationDatabase.RunScriptAsync("03_procedures.sql", admin);
+        await IntegrationDatabase.RunScriptAsync("04_added_tables.sql", admin);
 
         var options = GeneratorOptions.Parse(
             ["--seed=42", "--years=1", "--instruments=5", "--clients=10", "--trades-per-account=5", "--end-date=2025-12-31"],
