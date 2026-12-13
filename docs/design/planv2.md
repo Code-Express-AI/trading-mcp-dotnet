@@ -26,6 +26,40 @@ What v2 changes, step by step. The code from v1 is tagged [`v1-videos-1-7`](http
 2. Upgrade to SQL Server 2025 and test locally. The Docker image in `docker-compose.yml` changes from `2022-latest` to `2025-latest` (in two places), and CI picks it up from there. Azure SQL needs no change: it already has the `VECTOR` type. The data volume is renamed `sqlserver-2025-data`: SQL Server 2025 upgrades database files the first time it opens them, and SQL Server 2022 can't open them after that, so v1 and v2 each keep their own data.
 3. Add RAG support for KYC notes. Still open: how .NET runs the model (probably ONNX Runtime).
 
+   The notes live in `trading.KycNote`, one row per note, linked to `Client`. In a bank, the KYC file holds documents, a risk rating and review dates; the notes are the free text written into it, which is what we embed and search.
+
+   | Column | Type | Why |
+   |---|---|---|
+   | `KycNoteId` | `INT IDENTITY` | Primary key; never leaves the database |
+   | `KycNoteKey` | `UNIQUEIDENTIFIER DEFAULT NEWID()` | What tools return |
+   | `ClientId` | `INT`, foreign key to `Client` | Row-level security filters through it |
+   | `NoteDate` | `DATE` | When the note was written |
+   | `Author` | `NVARCHAR(100)` | A compliance officer's name, or `Customer portal` for text the client wrote |
+   | `Note` | `NVARCHAR(2000)` | The text, at most about 190 words |
+   | `Embedding` | `VECTOR(384) NULL` | Empty until the embed command runs |
+
+   Build and test with one simple note first, for Giovanny Thompson, and review the notes before adding more:
+
+   > Annual KYC review. Passport P1234567 checked, expires 2031. DOB 06/14/1985. Contact +1 202-555-0143, giovanny.thompson@example.com. Source of funds: salary and an inheritance. No concerns.
+
+   The phone number is in the 555-0100 to 555-0199 range set aside for fiction, and `example.com` is reserved, so neither reaches anyone.
+
+   Embeddings run in .NET with ONNX Runtime (`Microsoft.ML.OnnxRuntime`) and `Microsoft.ML.Tokenizers`, using the ONNX file Hugging Face publishes for `all-MiniLM-L6-v2`, downloaded once into a git-ignored `.cache/` folder. Our code tokenizes, runs the model, averages the token vectors and normalizes the result. A test checks the vector for a known sentence against the reference, so we know it's the same model. Ollama was the alternative, but it adds another install.
+
+   The data generator gets three modes:
+
+   - `--data-only`: generate the trading data and load the KYC note text, without embeddings. The default when no mode is given, so the part 1 quick start needs no model.
+   - `--embeddings-only`: fill the empty `Embedding` column for what's already loaded. The first run downloads the model.
+   - `--all`: both, one after the other.
+
+   `--reset` and the other options stay as they are.
+
+   The `Note` column keeps the original text. Redaction happens on the way out: the server redacts each note before it reaches the model. The embed command runs the same redaction before embedding, so the vector never carries a passport number either: a search for one can't reveal whose note it is.
+
+   The redaction and the embedding code are repeated in `DataGenerator` and `McpServer`, on purpose: no shared project or linked file. Each copy has a comment saying where the other one is. A test runs both copies on the same text and fails if their redacted text or vectors differ, because a mismatch would quietly break search.
+
+   Redaction catches four things with a fixed shape: dates of birth, passport numbers, phone numbers and email addresses. Free text such as the source of funds can't be found reliably by a pattern, so it isn't redacted: only compliance can read KYC notes, and traders get no KYC tool at all.
+
    Embeddings use the same free model as insurance-mcp-python, `sentence-transformers/all-MiniLM-L6-v2` from Hugging Face, run on the user's machine. It turns text into 384 numbers, and reads at most 256 tokens (about 190 words); anything longer is cut off. The KYC notes are written short enough that each one is a single chunk, so they need no chunking.
 
    **The embeddings are made in code, not in the database.** SQL Server 2025 can make them itself (`CREATE EXTERNAL MODEL` and `AI_GENERATE_EMBEDDINGS`), but we don't use it:
@@ -37,6 +71,8 @@ What v2 changes, step by step. The code from v1 is tagged [`v1-videos-1-7`](http
    - **It's an old idea that ages badly.** Since the 1990s, SQL Server has let outside code run inside it: extended stored procedures (DLLs, deprecated since SQL Server 2005) and the OLE Automation procedures (`sp_OACreate`), which create COM objects from T-SQL. Microsoft's own docs warn that an in-process COM object can damage the server's memory and crash it, and the feature is off by default. `AI_GENERATE_EMBEDDINGS` runs the model outside the database engine, so that risk doesn't carry over, but the lesson does: logic inside the database is the hardest place to version, test and debug.
 
    The KYC notes contain sensitive personal information, such as passport numbers, dates of birth, phone numbers and source of funds. The server redacts it in C#, not in the stored procedure, before the text reaches the model. Row-level security decides whose notes a caller can find, so a search by meaning only ever returns notes for clients the caller may see. Retrieved text is untrusted input, like anything else a tool returns.
+
+   The tool is `search_kyc_notes`: it takes the question as text, and optionally (part of) a client's name, and returns at most 10 notes, closest first, each with the client's name, the date, the author, the redacted text and a similarity score. Only the compliance role gets it (step 6). Step 3 is built first, so until step 6 every token can use it; nothing is recorded before both are done.
 
    Search tools take the question as text, as in insurance-mcp-python. The server turns it into a vector and passes that to the stored procedure. So the audit log records a readable question, and the text goes through the usual argument checks.
 
