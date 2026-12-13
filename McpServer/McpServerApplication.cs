@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using TradingMcp.Audit;
 using TradingMcp.Auth;
+using TradingMcp.Rag;
 using TradingMcp.Repository;
 
 namespace TradingMcp;
@@ -30,6 +31,10 @@ internal static class McpServerApplication
             return new TradingRepository(services.GetRequiredService<Func<SqlConnection>>(), () => http.HttpContext?.User);
         });
         builder.Services.AddSingleton<IAuditService, AuditService>();
+        // The embedding model the data generator downloads. Loaded on the first KYC search, not at startup, so the
+        // server runs without it. Relative to the folder the server is started from: the repository root.
+        builder.Services.AddSingleton<ITextEmbedder>(new TextEmbedder(
+            configuration["Embeddings:ModelDirectory"] ?? Path.Combine(Directory.GetCurrentDirectory(), ".cache", "all-MiniLM-L6-v2")));
         if (useEntra)
         {
             builder.Services.AddEntraAuth(configuration);

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using TradingDataGenerator.Models;
 
@@ -50,6 +51,7 @@ internal sealed class DatabaseSeeder(string connectionString) : IDatabaseSeeder
         Console.WriteLine("Clearing existing data (AuditLog is left alone)...");
 
         // Children before parents, so no foreign key is ever left pointing at a deleted row.
+        await ExecuteNonQueryAsync(connection, transaction, "DELETE FROM trading.KycNote");
         await ExecuteNonQueryAsync(connection, transaction, "DELETE FROM trading.Trade");
         await ExecuteNonQueryAsync(connection, transaction, "DELETE FROM trading.InstrumentPrice");
         await ExecuteNonQueryAsync(connection, transaction, "DELETE FROM trading.Account");
@@ -72,6 +74,33 @@ internal sealed class DatabaseSeeder(string connectionString) : IDatabaseSeeder
         await BulkInsertAsync(connection, transaction, "trading.Account", CreateAccountTable(data.Accounts), keepIdentity: true);
         await BulkInsertAsync(connection, transaction, "trading.Trade", CreateTradeTable(data.Trades), keepIdentity: false);
         await BulkInsertAsync(connection, transaction, "trading.CallerClient", CreateCallerClientTable(data.CallerClients), keepIdentity: false);
+        await BulkInsertAsync(connection, transaction, "trading.KycNote", CreateKycNoteTable(data.KycNotes), keepIdentity: false);
+    }
+
+    public async Task<IReadOnlyList<(int KycNoteId, string Note)>> GetKycNotesWithoutEmbeddingsAsync()
+    {
+        await using var connection = await OpenConnectionAsync();
+        await using var command = new SqlCommand(
+            "SELECT KycNoteId, Note FROM trading.KycNote WHERE Embedding IS NULL ORDER BY KycNoteId", connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        var notes = new List<(int, string)>();
+        while (await reader.ReadAsync())
+        {
+            notes.Add((reader.GetInt32(0), reader.GetString(1)));
+        }
+
+        return notes;
+    }
+
+    // The vector goes in as a JSON array, which SQL Server converts to VECTOR(384).
+    public async Task SaveEmbeddingAsync(int kycNoteId, float[] embedding)
+    {
+        await using var connection = await OpenConnectionAsync();
+        await using var command = new SqlCommand(
+            "UPDATE trading.KycNote SET Embedding = CAST(@Embedding AS VECTOR(384)) WHERE KycNoteId = @KycNoteId", connection);
+        command.Parameters.AddWithValue("@Embedding", JsonSerializer.Serialize(embedding));
+        command.Parameters.AddWithValue("@KycNoteId", kycNoteId);
+        await command.ExecuteNonQueryAsync();
     }
 
     private static DataTable CreateInstrumentTable(IEnumerable<Instrument> instruments)
@@ -146,6 +175,18 @@ internal sealed class DatabaseSeeder(string connectionString) : IDatabaseSeeder
         foreach (var callerClient in callerClients)
         {
             table.Rows.Add(callerClient.CallerKey, callerClient.ClientId);
+        }
+
+        return table;
+    }
+
+    private static DataTable CreateKycNoteTable(IEnumerable<KycNote> notes)
+    {
+        var table = CreateTable(
+            ("ClientId", typeof(int)), ("NoteDate", typeof(DateTime)), ("Author", typeof(string)), ("Note", typeof(string)));
+        foreach (var note in notes)
+        {
+            table.Rows.Add(note.ClientId, note.NoteDate, note.Author, note.Note);
         }
 
         return table;

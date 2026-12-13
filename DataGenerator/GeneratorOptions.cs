@@ -10,7 +10,7 @@ internal sealed record GeneratorOptions
     private static readonly DateTime EarliestEndDate = new(2000, 1, 1);
 
     internal static readonly string[] KnownOptions =
-        ["reset", "seed", "instruments", "clients", "years", "trades-per-account", "end-date", "help"];
+        ["data-only", "embeddings-only", "all", "reset", "seed", "instruments", "clients", "years", "trades-per-account", "end-date", "help"];
 
     public const string HelpText = """
         Generates synthetic trading data and loads it into the TradingDemo database.
@@ -25,6 +25,12 @@ internal sealed record GeneratorOptions
         For any other SQL Server, the connection string can also be set in the TRADING_DB_CONNECTION
         environment variable. Connect as sa (or another admin), not as mcp_reader.
 
+        What to load (pick one):
+          --data-only                 The trading data and the KYC note text. The default.
+          --embeddings-only           Embeddings for the KYC notes already loaded, so they can be searched by meaning.
+                                      Downloads the embedding model (about 90 MB) the first time.
+          --all                       Both: the data, then the embeddings.
+
         Options:
           --reset                     Delete the existing data before loading. The audit log is kept.
           --seed=<number>             Random seed, 0 or more. Default: 42.
@@ -38,10 +44,12 @@ internal sealed record GeneratorOptions
 
         Examples:
           dotnet run --project DataGenerator -- --reset
+          dotnet run --project DataGenerator -- --embeddings-only
           dotnet run --project DataGenerator -- "Server=myserver;Database=TradingDemo;User ID=myadmin;Password=<password>;Encrypt=True" --reset
         """;
 
     public required string ConnectionString { get; init; }
+    public LoadMode Mode { get; init; }
     public bool Reset { get; init; }
     public int Seed { get; init; }
     public int InstrumentCount { get; init; }
@@ -49,6 +57,7 @@ internal sealed record GeneratorOptions
     public int Years { get; init; }
     public int TradesPerAccount { get; init; }
     public DateTime EndDate { get; init; }
+    public string ModelDirectory { get; init; } = "";
 
     public static GeneratorOptions Parse(string[] args, string? environmentConnectionString, DateTime today, string currentDirectory)
     {
@@ -60,15 +69,24 @@ internal sealed record GeneratorOptions
                 $"Unexpected argument '{positionalArguments[1]}'. Write options as --name=value, for example --seed=42.");
         }
 
+        var mode = ParseMode(namedOptions);
+        var reset = ParseFlag(namedOptions, "reset");
+        if (reset && mode == LoadMode.EmbeddingsOnly)
+        {
+            throw new InvalidOptionsException("--reset deletes the data before loading it, so use it with --data-only or --all, not --embeddings-only.");
+        }
+
         return new GeneratorOptions
         {
-            Reset = ParseFlag(namedOptions, "reset"),
+            Mode = mode,
+            Reset = reset,
             Seed = ParseInteger(namedOptions, "seed", defaultValue: 42, minimum: 0, maximum: int.MaxValue),
             InstrumentCount = ParseInteger(namedOptions, "instruments", defaultValue: 50, minimum: 1, maximum: SeedData.MaxInstruments),
             ClientCount = ParseInteger(namedOptions, "clients", defaultValue: 200, minimum: 1, maximum: 10_000),
             Years = ParseInteger(namedOptions, "years", defaultValue: 3, minimum: 1, maximum: 10),
             TradesPerAccount = ParseInteger(namedOptions, "trades-per-account", defaultValue: 40, minimum: 2, maximum: 1_000),
             EndDate = ParseEndDate(namedOptions, today),
+            ModelDirectory = Path.Combine(currentDirectory, ".cache", "all-MiniLM-L6-v2"),
             // Last, so mistakes in the other options are reported before looking for a .env file.
             ConnectionString = ResolveConnectionString(positionalArguments.FirstOrDefault(), environmentConnectionString, currentDirectory)
         };
@@ -120,6 +138,20 @@ internal sealed record GeneratorOptions
         }
 
         return connectionString;
+    }
+
+    private static LoadMode ParseMode(Dictionary<string, string?> options)
+    {
+        var modes = new[] { ("data-only", LoadMode.DataOnly), ("embeddings-only", LoadMode.EmbeddingsOnly), ("all", LoadMode.All) }
+            .Where(mode => ParseFlag(options, mode.Item1))
+            .Select(mode => mode.Item2)
+            .ToList();
+        if (modes.Count > 1)
+        {
+            throw new InvalidOptionsException("Use only one of --data-only, --embeddings-only and --all.");
+        }
+
+        return modes.SingleOrDefault(LoadMode.DataOnly);
     }
 
     private static bool ParseFlag(Dictionary<string, string?> options, string name)
@@ -181,4 +213,11 @@ internal sealed record GeneratorOptions
 
         return endDate;
     }
+}
+
+internal enum LoadMode
+{
+    DataOnly,
+    EmbeddingsOnly,
+    All
 }

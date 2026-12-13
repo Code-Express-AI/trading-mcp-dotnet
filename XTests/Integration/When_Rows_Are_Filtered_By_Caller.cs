@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using TradingDataGenerator;
 using TradingDataGenerator.Database;
@@ -92,8 +93,8 @@ public class When_Rows_Are_Filtered_By_Caller : IAsyncLifetime
     {
         var copilotsClient = await AsAdminAsync<string>("SELECT FullName FROM trading.Client WHERE ClientId = 1");
 
-        Assert.NotEmpty(await RepositoryFor("copilot").FindAccounts(copilotsClient, default));
-        Assert.Empty(await RepositoryFor("claude").FindAccounts(copilotsClient, default));
+        Assert.NotEmpty(await RepositoryFor("copilot").FindAccounts(copilotsClient, null, default));
+        Assert.Empty(await RepositoryFor("claude").FindAccounts(copilotsClient, null, default));
     }
 
     // The same message as for a key that doesn't exist, so the error doesn't confirm that the account is there.
@@ -107,6 +108,26 @@ public class When_Rows_Are_Filtered_By_Caller : IAsyncLifetime
         var missing = await Assert.ThrowsAsync<ToolArgumentException>(() => copilot.GetPositions(Guid.NewGuid(), default));
 
         Assert.Equal(missing.Message, hidden.Message);
+    }
+
+    // The throwaway data's notes have no embeddings, so they're replaced here with two notes and a made-up vector:
+    // no model needed.
+    [IntegrationFact]
+    public async Task it_should_search_only_the_kyc_notes_of_the_callers_clients()
+    {
+        var vector = new float[384];
+        vector[0] = 1;
+        var json = JsonSerializer.Serialize(vector);
+        await IntegrationDatabase.ExecuteAsync($"""
+            DELETE trading.KycNote;
+            INSERT trading.KycNote (ClientId, NoteDate, Author, Note, Embedding)
+            VALUES (1, '2025-12-01', N'Test', N'Note for client 1', CAST(N'{json}' AS VECTOR(384))),
+                   (2, '2025-12-01', N'Test', N'Note for client 2', CAST(N'{json}' AS VECTOR(384)));
+            """, IntegrationDatabase.AdminConnectionString(_database));
+
+        Assert.Equal(["Note for client 1"], (await RepositoryFor("copilot").SearchKycNotes(vector, null, default)).Select(note => note.Note));
+        Assert.Equal(["Note for client 2"], (await RepositoryFor("claude").SearchKycNotes(vector, null, default)).Select(note => note.Note));
+        Assert.Empty(await RepositoryFor("nobody").SearchKycNotes(vector, null, default));
     }
 
     [IntegrationFact]

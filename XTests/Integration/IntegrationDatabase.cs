@@ -17,6 +17,8 @@ internal static class IntegrationDatabase
 
     public static string? SkipReason => UnavailableReason.Value;
 
+    public static string RepositoryRootPath => RepositoryRoot.Value;
+
     public const string DatabaseName = "TradingDemo";
 
     public static string AdminConnectionString(string? database = null) =>

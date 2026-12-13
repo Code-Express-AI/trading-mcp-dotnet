@@ -30,8 +30,8 @@ DENY SELECT, INSERT, UPDATE, DELETE, ALTER ON SCHEMA::trading TO mcp_reader;
 -- permission, so it only ever sees masked values, e.g. ACCXXXXX678.
 GO
 
-/* Row-level security: each caller sees only the clients trading.CallerClient lists for it, with their accounts
-   and trades. The MCP server sets the caller's key on every connection, read-only (SESSION_CONTEXT 'caller_key').
+/* Row-level security: each caller sees only the clients trading.CallerClient lists for it, with their accounts,
+   trades and KYC notes. The MCP server sets the caller's key on every connection, read-only (SESSION_CONTEXT 'caller_key').
    The filter applies to every query on these tables, so the stored procedures don't need to remember it.
    A caller with no key, or no rows in CallerClient, sees nothing. db_owner, the admin who loads the data,
    sees everything. */
@@ -65,7 +65,8 @@ GO
 CREATE SECURITY POLICY trading.CallerClientFilter
     ADD FILTER PREDICATE trading.fn_CallerCanSeeClient(ClientId)   ON trading.Client,
     ADD FILTER PREDICATE trading.fn_CallerCanSeeClient(ClientId)   ON trading.Account,
-    ADD FILTER PREDICATE trading.fn_CallerCanSeeAccount(AccountId) ON trading.Trade
+    ADD FILTER PREDICATE trading.fn_CallerCanSeeAccount(AccountId) ON trading.Trade,
+    ADD FILTER PREDICATE trading.fn_CallerCanSeeClient(ClientId)   ON trading.KycNote
     WITH (STATE = ON);
 GO
 

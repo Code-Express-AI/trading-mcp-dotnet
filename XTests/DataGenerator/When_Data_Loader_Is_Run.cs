@@ -102,10 +102,112 @@ public class When_Data_Loader_Is_Run : IDisposable
         Assert.StartsWith("Couldn't connect to SQL Server at 127.0.0.1,1.", _errorOutput.ToString());
     }
 
+    [Fact]
+    public async Task it_should_load_the_data_without_embeddings_by_default()
+    {
+        var seeder = new FakeDatabaseSeeder();
+        var loader = new DataLoader(_ => seeder, _output, _errorOutput, FailIfEmbedderLoaded);
+
+        var exitCode = await loader.RunAsync(SmallDataSet, ConnectionString, _directory.Path);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.NotNull(seeder.SeededData);
+        Assert.Empty(seeder.SavedEmbeddings);
+    }
+
+    [Fact]
+    public async Task it_should_load_the_data_without_embeddings_with_data_only()
+    {
+        var seeder = new FakeDatabaseSeeder();
+        var loader = new DataLoader(_ => seeder, _output, _errorOutput, FailIfEmbedderLoaded);
+
+        var exitCode = await loader.RunAsync([.. SmallDataSet, "--data-only"], ConnectionString, _directory.Path);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.NotNull(seeder.SeededData);
+        Assert.Empty(seeder.SavedEmbeddings);
+    }
+
+    [Fact]
+    public async Task it_should_embed_the_redacted_notes_without_loading_data_with_embeddings_only()
+    {
+        var seeder = new FakeDatabaseSeeder(containsData: true) { NotesWithoutEmbeddings = [(7, "DOB 06/14/1985. Source of funds: salary.")] };
+        var embeddedTexts = new List<string>();
+        var loader = new DataLoader(_ => seeder, _output, _errorOutput, FakeEmbedder(embeddedTexts));
+
+        var exitCode = await loader.RunAsync(["--embeddings-only"], ConnectionString, _directory.Path);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Null(seeder.SeededData);
+        Assert.Equal(["DOB [date]. Source of funds: salary."], embeddedTexts);
+        Assert.Equal([7], seeder.SavedEmbeddings);
+    }
+
+    [Fact]
+    public async Task it_should_load_the_data_and_then_embed_the_notes_with_all()
+    {
+        var seeder = new FakeDatabaseSeeder { NotesWithoutEmbeddings = [(1, "Annual review.")] };
+        var loader = new DataLoader(_ => seeder, _output, _errorOutput, FakeEmbedder([]));
+
+        var exitCode = await loader.RunAsync([.. SmallDataSet, "--all"], ConnectionString, _directory.Path);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.NotNull(seeder.SeededData);
+        Assert.Equal([1], seeder.SavedEmbeddings);
+    }
+
+    [Fact]
+    public async Task it_should_refuse_to_embed_when_there_is_no_data()
+    {
+        var seeder = new FakeDatabaseSeeder(containsData: false);
+        var loader = new DataLoader(_ => seeder, _output, _errorOutput, FailIfEmbedderLoaded);
+
+        var exitCode = await loader.RunAsync(["--embeddings-only"], ConnectionString, _directory.Path);
+
+        Assert.Equal(ExitCodes.NoDataToEmbed, exitCode);
+        Assert.Equal("There's no data to embed yet. Load it first: dotnet run --project DataGenerator", _errorOutput.ToString().Trim());
+    }
+
+    [Fact]
+    public async Task it_should_not_load_the_model_when_every_note_already_has_an_embedding()
+    {
+        var seeder = new FakeDatabaseSeeder(containsData: true);
+        var loader = new DataLoader(_ => seeder, _output, _errorOutput, FailIfEmbedderLoaded);
+
+        var exitCode = await loader.RunAsync(["--embeddings-only"], ConnectionString, _directory.Path);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Contains("Every KYC note already has an embedding.", _output.ToString());
+    }
+
+    [Fact]
+    public async Task it_should_explain_a_failed_model_download()
+    {
+        var seeder = new FakeDatabaseSeeder(containsData: true) { NotesWithoutEmbeddings = [(1, "Annual review.")] };
+        var loader = new DataLoader(_ => seeder, _output, _errorOutput, _ => throw new HttpRequestException("No such host is known."));
+
+        var exitCode = await loader.RunAsync(["--embeddings-only"], ConnectionString, _directory.Path);
+
+        Assert.Equal(ExitCodes.ModelDownloadFailed, exitCode);
+        Assert.StartsWith("Couldn't download the embedding model: No such host is known.", _errorOutput.ToString());
+    }
+
+    private static Task<Func<string, float[]>> FailIfEmbedderLoaded(string modelDirectory) =>
+        throw new InvalidOperationException("The embedding model shouldn't be loaded.");
+
+    private static Func<string, Task<Func<string, float[]>>> FakeEmbedder(List<string> embeddedTexts) =>
+        _ => Task.FromResult<Func<string, float[]>>(text =>
+        {
+            embeddedTexts.Add(text);
+            return new float[384];
+        });
+
     private sealed class FakeDatabaseSeeder(bool containsData = false) : IDatabaseSeeder
     {
         public GeneratedData? SeededData { get; private set; }
         public bool ClearedExistingData { get; private set; }
+        public List<(int KycNoteId, string Note)> NotesWithoutEmbeddings { get; init; } = [];
+        public List<int> SavedEmbeddings { get; } = [];
 
         public Task<bool> ContainsDataAsync() => Task.FromResult(containsData);
 
@@ -113,6 +215,15 @@ public class When_Data_Loader_Is_Run : IDisposable
         {
             SeededData = data;
             ClearedExistingData = clearExistingData;
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<(int KycNoteId, string Note)>> GetKycNotesWithoutEmbeddingsAsync() =>
+            Task.FromResult<IReadOnlyList<(int, string)>>(NotesWithoutEmbeddings);
+
+        public Task SaveEmbeddingAsync(int kycNoteId, float[] embedding)
+        {
+            SavedEmbeddings.Add(kycNoteId);
             return Task.CompletedTask;
         }
     }

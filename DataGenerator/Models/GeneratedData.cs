@@ -6,4 +6,5 @@ internal sealed record GeneratedData(
     IReadOnlyList<Client> Clients,
     IReadOnlyList<Account> Accounts,
     IReadOnlyList<Trade> Trades,
-    IReadOnlyList<CallerClient> CallerClients);
+    IReadOnlyList<CallerClient> CallerClients,
+    IReadOnlyList<KycNote> KycNotes);

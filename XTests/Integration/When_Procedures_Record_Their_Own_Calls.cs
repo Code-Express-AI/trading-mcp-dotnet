@@ -20,7 +20,7 @@ public class When_Procedures_Record_Their_Own_Calls
     [IntegrationFact]
     public async Task it_should_record_who_called_which_procedure_with_which_arguments()
     {
-        await IntegrationDatabase.RepositoryFor("copilot").FindAccounts(_marker, default);
+        await IntegrationDatabase.RepositoryFor("copilot").FindAccounts(_marker, null, default);
 
         Assert.Equal(1, await CountCallsAsync(
             "ToolName = N'mcp.FindAccounts' AND DatabaseUser = N'mcp_reader' AND Caller = N'copilot' AND CallerKey = N'copilot' AND Success IS NULL"));

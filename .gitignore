@@ -28,3 +28,6 @@ SECURITY-REVIEW.md
 # dotnet publish output (guide 4)
 publish/
 publish.zip
+
+# The embedding model, downloaded by the data generator's --embeddings-only step
+.cache/

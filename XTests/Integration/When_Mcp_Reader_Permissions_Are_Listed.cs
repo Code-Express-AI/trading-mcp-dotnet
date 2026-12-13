@@ -27,6 +27,7 @@ public class When_Mcp_Reader_Permissions_Are_Listed
             "mcp_reader GRANT EXECUTE mcp.GetTopMovers",
             "mcp_reader GRANT EXECUTE mcp.ListTrades",
             "mcp_reader GRANT EXECUTE mcp.SearchInstruments",
+            "mcp_reader GRANT EXECUTE mcp.SearchKycNotes",
             "mcp_reader GRANT EXECUTE mcp.WriteAudit",
             // Every user is in public, so a grant to public is a grant to mcp_reader. These two are SQL Server's defaults.
             "public GRANT VIEW ANY COLUMN ENCRYPTION KEY DEFINITION",

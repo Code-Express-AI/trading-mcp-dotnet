@@ -1,6 +1,7 @@
 using NSubstitute;
 using TradingMcp.Audit;
 using TradingMcp.Model;
+using TradingMcp.Rag;
 using TradingMcp.Repository;
 using TradingMcp.Tools;
 
@@ -10,6 +11,7 @@ public class When_Trading_Tools_Are_Called
 {
     private readonly ITradingRepository _repository = Substitute.For<ITradingRepository>();
     private readonly RecordingAuditService _audit = new();
+    private readonly ITextEmbedder _embedder = Substitute.For<ITextEmbedder>();
     private readonly TradingTools _tools;
     private const string AccountKey = "3f2b8c1e-7d4a-4e9b-9c61-2a5d8e0f4b17";
     private static readonly Guid Key = Guid.Parse(AccountKey);
@@ -18,7 +20,7 @@ public class When_Trading_Tools_Are_Called
 
     public When_Trading_Tools_Are_Called()
     {
-        _tools = new TradingTools(_repository, _audit);
+        _tools = new TradingTools(_repository, _audit, _embedder);
     }
 
     public static TheoryData<string, Func<TradingTools, Task>, string> InvalidCalls => new()
@@ -33,9 +35,19 @@ public class When_Trading_Tools_Are_Called
         { "get_top_movers", tools => tools.GetTopMovers("30/06/2026"), "date must be a date in yyyy-MM-dd format, for example 2026-06-30." },
         { "get_top_movers", tools => tools.GetTopMovers(count: 0), "count must be between 1 and 20." },
         { "get_top_movers", tools => tools.GetTopMovers(count: 21), "count must be between 1 and 20." },
+        { "search_kyc_notes", tools => tools.SearchKycNotes(" ab "), "question must be at least 3 characters, for example 'source of funds concerns'." },
+        { "search_kyc_notes", tools => tools.SearchKycNotes(null!), "question must be at least 3 characters, for example 'source of funds concerns'." },
+        { "search_kyc_notes", tools => tools.SearchKycNotes(new string('x', 501)), "question must be at most 500 characters." },
+        { "search_kyc_notes", tools => tools.SearchKycNotes("source of funds", "a"), "clientName must be at least 2 characters, for example 'Thompson', or left out." },
+        { "search_kyc_notes", tools => tools.SearchKycNotes("source of funds", new string('x', 101)), "clientName must be at most 100 characters." },
+        { "search_kyc_notes", tools => tools.SearchKycNotes("source of funds", "%%"), "clientName may only contain letters, digits, spaces, apostrophes ('), hyphens and full stops." },
         { "find_accounts", tools => tools.FindAccounts("a"), "name must be at least 2 characters, for example 'Thompson'." },
         { "find_accounts", tools => tools.FindAccounts(" a "), "name must be at least 2 characters, for example 'Thompson'." },
-        { "find_accounts", tools => tools.FindAccounts(null!), "name must be at least 2 characters, for example 'Thompson'." },
+        { "find_accounts", tools => tools.FindAccounts(null!), "Give name (at least 2 characters, for example 'Thompson'), country (for example 'United Kingdom'), or both." },
+        { "find_accounts", tools => tools.FindAccounts(" ", " "), "Give name (at least 2 characters, for example 'Thompson'), country (for example 'United Kingdom'), or both." },
+        { "find_accounts", tools => tools.FindAccounts("a", "Antarctica"), "name must be at least 2 characters, for example 'Thompson'." },
+        { "find_accounts", tools => tools.FindAccounts(country: new string('x', 51)), "country must be at most 50 characters." },
+        { "find_accounts", tools => tools.FindAccounts(country: "%"), "country may only contain letters, digits, spaces, apostrophes ('), hyphens and full stops." },
         { "find_accounts", tools => tools.FindAccounts(new string('x', 101)), "name must be at most 100 characters." },
         // Characters the SQL collation ignores: two of them would otherwise match every client.
         { "find_accounts", tools => tools.FindAccounts("﻿﻿"), NameMessage },
@@ -115,7 +127,7 @@ public class When_Trading_Tools_Are_Called
         await _repository.Received(1).SearchInstruments("MAR", Arg.Any<CancellationToken>());
         await _repository.Received(1).GetPriceHistory("MARP", new DateOnly(2026, 1, 1), new DateOnly(2026, 6, 30), Arg.Any<CancellationToken>());
         await _repository.Received(1).GetTopMovers(new DateOnly(2026, 6, 30), 5, Arg.Any<CancellationToken>());
-        await _repository.Received(1).FindAccounts("Smith", Arg.Any<CancellationToken>());
+        await _repository.Received(1).FindAccounts("Smith", null, Arg.Any<CancellationToken>());
         await _repository.Received(1).ListTrades(Key, null, null, null, 1, Arg.Any<CancellationToken>());
         await _repository.Received(1).GetPositions(Key, Arg.Any<CancellationToken>());
         await _repository.Received(1).GetPortfolioSummary(Key, Arg.Any<CancellationToken>());
@@ -138,11 +150,12 @@ public class When_Trading_Tools_Are_Called
         await _tools.ListTrades(AccountKey, page: 1000);
         await _tools.SearchInstruments(new string('x', 100));
         await _tools.FindAccounts(new string('x', 100));
+        await _tools.FindAccounts(country: new string('x', 50));
         await _tools.GetPriceHistory(new string('X', 10));
         await _tools.ListTrades(AccountKey, ticker: new string('X', 10));
         await _tools.GetPriceHistory("MARP", "1900-01-01", "2100-12-31");
 
-        Assert.Equal(9, _repository.ReceivedCalls().Count());
+        Assert.Equal(10, _repository.ReceivedCalls().Count());
     }
 
     [Theory]
@@ -156,7 +169,59 @@ public class When_Trading_Tools_Are_Called
     {
         await _tools.FindAccounts(name);
 
-        await _repository.Received(1).FindAccounts(expected, Arg.Any<CancellationToken>());
+        await _repository.Received(1).FindAccounts(expected, null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task it_should_find_accounts_by_country_alone()
+    {
+        await _tools.FindAccounts(country: " Antarctica ");
+
+        await _repository.Received(1).FindAccounts(null, "Antarctica", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task it_should_search_kyc_notes_with_the_question_s_embedding_and_redact_what_comes_back()
+    {
+        var embedding = new float[TextEmbedder.Dimensions];
+        _embedder.Embed("source of funds").Returns(embedding);
+        _repository.SearchKycNotes(embedding, "Thompson", Arg.Any<CancellationToken>()).Returns(
+        [
+            new KycNote("Giovanny Thompson", new DateTime(2026, 11, 3), "Dana Whitfield, Compliance",
+                "Passport P1234567 checked. DOB 06/14/1985. Contact +1 202-555-0143, giovanny.thompson@example.com.", 0.512m)
+        ]);
+
+        var notes = await _tools.SearchKycNotes("source of funds", " Thompson ");
+
+        Assert.Equal("search_kyc_notes", _audit.ToolName);
+        var note = Assert.Single(notes);
+        Assert.Equal("Passport [passport] checked. DOB [date]. Contact [phone], [email].", note.Note);
+        Assert.Equal("Giovanny Thompson", note.ClientName);
+    }
+
+    [Fact]
+    public async Task it_should_search_every_client_s_notes_when_no_client_name_is_given()
+    {
+        _embedder.Embed(Arg.Any<string>()).Returns(new float[TextEmbedder.Dimensions]);
+        _repository.SearchKycNotes(Arg.Any<float[]>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns([]);
+
+        await _tools.SearchKycNotes("source of funds", " ");
+
+        await _repository.Received(1).SearchKycNotes(Arg.Any<float[]>(), null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task it_should_tell_the_model_how_to_get_the_embedding_model_when_it_is_missing()
+    {
+        _embedder.Embed(Arg.Any<string>()).Returns(_ => throw new EmbeddingModelNotFoundException(".cache/all-MiniLM-L6-v2"));
+
+        var exception = await Assert.ThrowsAsync<ToolArgumentException>(() => _tools.SearchKycNotes("source of funds"));
+
+        Assert.Equal(
+            "The KYC notes can't be searched yet: the embedding model isn't downloaded. " +
+            "Ask the user to run: dotnet run --project DataGenerator -- --embeddings-only",
+            exception.Message);
+        await _repository.DidNotReceiveWithAnyArgs().SearchKycNotes(default!, default, default);
     }
 
     private sealed class RecordingAuditService : IAuditService

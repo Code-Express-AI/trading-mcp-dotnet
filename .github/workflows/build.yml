@@ -33,8 +33,16 @@ jobs:
           docker compose up -d --wait
           docker compose run --rm db-init
 
-      - name: Load the synthetic data
-        run: dotnet run --project DataGenerator --no-build -- --reset
+      # The embedding model (about 90 MB) is downloaded once and kept between runs. The key changes when
+      # ModelDownloader.cs pins a different model, so a new model is never mixed with an old cache.
+      - name: Cache the embedding model
+        uses: actions/cache@v6
+        with:
+          path: .cache
+          key: embedding-model-${{ hashFiles('DataGenerator/Rag/ModelDownloader.cs') }}
+
+      - name: Load the synthetic data and the KYC note embeddings
+        run: dotnet run --project DataGenerator --no-build -- --reset --all
 
       - name: Run all tests
         run: dotnet test XTests/XTests.csproj --no-build

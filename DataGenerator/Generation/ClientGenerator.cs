@@ -19,10 +19,18 @@ internal static class ClientGenerator
         var firstName = faker.Name.FirstName();
         var lastName = faker.Name.LastName();
 
-        // Replaced after Bogus has picked its names, so every other client stays the same.
-        if (SeedData.ExampleClientFirstNames.TryGetValue(id, out var exampleFirstName))
+        // Only the planted client may have a planted name, so a search for "John Smith" finds one client.
+        while (SeedData.IsExampleClientName(firstName, lastName))
         {
-            (firstName, lastName) = (exampleFirstName, SeedData.ExampleLastName);
+            (firstName, lastName) = (faker.Name.FirstName(), faker.Name.LastName());
+        }
+        var country = faker.PickRandom<string>(SeedData.Countries);
+
+        // Replaced after Bogus has picked its values, so every other client stays the same.
+        if (SeedData.ExampleClients.TryGetValue(id, out var example))
+        {
+            (firstName, lastName) = (example.FirstName, example.LastName);
+            country = example.Country ?? country;
         }
         var emailName = Regex.Replace($"{firstName}.{lastName}".ToLowerInvariant(), "[^a-z.]", "");
 
@@ -30,7 +38,7 @@ internal static class ClientGenerator
             Id: id,
             FullName: $"{firstName} {lastName}",
             Email: $"{emailName}@example.com",
-            Country: faker.PickRandom<string>(SeedData.Countries),
+            Country: country,
             RiskProfile: faker.PickRandom<string>(SeedData.RiskProfiles),
             // Clients joined between a month and about four years before the data starts.
             CreatedOn: firstTradingDay.AddDays(-faker.Random.Int(30, 1500)));

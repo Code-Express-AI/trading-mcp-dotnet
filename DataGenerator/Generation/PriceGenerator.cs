@@ -13,15 +13,23 @@ internal static class PriceGenerator
     public static List<InstrumentPrice> Generate(Random random, IReadOnlyList<Instrument> instruments, IReadOnlyList<DateTime> tradingDays)
     {
         var prices = new List<InstrumentPrice>(instruments.Count * tradingDays.Count);
+        var crashing = PlantedLosses.CrashingInstruments(instruments);
         foreach (var instrument in instruments)
         {
             var previousClose = instrument.StartPrice;
             var typicalVolume = 200_000 + random.Next(0, 3_000_000);
 
-            foreach (var tradingDay in tradingDays)
+            for (var day = 0; day < tradingDays.Count; day++)
             {
                 var close = NextClose(random, instrument, previousClose);
-                prices.Add(CreateInstrumentPrice(random, instrument.Id, tradingDay, previousClose, close, typicalVolume));
+
+                // The planted crash replaces the random move, after drawing it, so every other price stays the same.
+                if (crashing.Contains(instrument.Id) && PlantedLosses.DailyFall(day, tradingDays.Count) is { } fall)
+                {
+                    close = Math.Max(previousClose * fall, 1.0);
+                }
+
+                prices.Add(CreateInstrumentPrice(random, instrument.Id, tradingDays[day], previousClose, close, typicalVolume));
                 previousClose = close;
             }
         }

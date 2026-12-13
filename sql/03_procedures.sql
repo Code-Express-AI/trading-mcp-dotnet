@@ -147,16 +147,25 @@ BEGIN
 END
 GO
 
-/* AccountNumber comes back MASKED (Dynamic Data Masking), so the agent works with AccountKey instead. */
+/* AccountNumber comes back MASKED (Dynamic Data Masking), so the agent works with AccountKey instead.
+   Search by part of the client's name, by their exact country, or both. */
 CREATE OR ALTER PROCEDURE mcp.FindAccounts
-    @Name NVARCHAR(100)
+    @Name    NVARCHAR(100) = NULL,
+    @Country NVARCHAR(50)  = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    DECLARE @Arguments NVARCHAR(4000) = (SELECT @Name AS [name] FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
+    DECLARE @Arguments NVARCHAR(4000) = (SELECT @Name AS [name], @Country AS country FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
     EXEC trading.RecordProcedureCall N'mcp.FindAccounts', @Arguments;
-    SET @Name = LTRIM(RTRIM(@Name));
+    SET @Name = NULLIF(LTRIM(RTRIM(@Name)), N'');
+    SET @Country = NULLIF(LTRIM(RTRIM(@Country)), N'');
+    IF @Name IS NULL AND @Country IS NULL RETURN;
     IF LEN(@Name) < 2 RETURN;
+
+    /* Checked against the clients the caller can see (row-level security), so a country with only hidden clients
+       gets the same message as one with no clients at all. */
+    IF @Country IS NOT NULL AND NOT EXISTS (SELECT 1 FROM trading.Client WHERE Country = @Country)
+        THROW 50005, N'No clients in that country. Use the country''s full English name, for example ''United Kingdom''.', 1;
 
     /* Escape LIKE wildcards, otherwise '%%' passes the 2-character minimum and matches every client.
        Characters the collation ignores, such as two byte-order marks, would do the same; the server refuses them. */
@@ -167,7 +176,8 @@ BEGIN
            a.AccountType, a.BaseCurrency, a.OpenedOn
     FROM   trading.Account a
     JOIN   trading.Client  c ON c.ClientId = a.ClientId
-    WHERE  c.FullName LIKE '%' + @Pattern + '%'
+    WHERE  (@Name IS NULL OR c.FullName LIKE '%' + @Pattern + '%')
+      AND  (@Country IS NULL OR c.Country = @Country)
     ORDER BY c.FullName, a.AccountId;
 END
 GO
@@ -249,6 +259,39 @@ BEGIN
 END
 GO
 
+/* KYC notes closest in meaning to a question. The server turns the question into 384 numbers with the same model
+   that embedded the notes, and passes them here as a JSON array; the question itself never reaches the database.
+   Exact search, with no vector index: VECTOR_DISTANCE over every note the caller may see. The data is tiny, so an
+   index buys nothing, and an approximate index can apply row-level security after it finds its nearest matches,
+   and return fewer rows than asked. Row-level security on KycNote decides whose notes come back.
+   Note comes back as written; the server redacts personal details before the model sees it. */
+CREATE OR ALTER PROCEDURE mcp.SearchKycNotes
+    @Embedding  NVARCHAR(MAX),
+    @ClientName NVARCHAR(100) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Arguments NVARCHAR(4000) = (SELECT @ClientName AS clientName FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER);
+    EXEC trading.RecordProcedureCall N'mcp.SearchKycNotes', @Arguments;
+    DECLARE @Vector VECTOR(384) = CAST(@Embedding AS VECTOR(384));
+    /* Only notes the caller may see count, so a caller with no access gets no rows, not this message. */
+    IF EXISTS (SELECT 1 FROM trading.KycNote WHERE Embedding IS NULL)
+        THROW 50004, N'Some KYC notes can''t be searched yet: they have no embeddings. Ask the user to run: dotnet run --project DataGenerator -- --embeddings-only', 1;
+
+    /* Escape LIKE wildcards so '%' or '_' match literally instead of matching every client. */
+    DECLARE @Pattern NVARCHAR(300) = REPLACE(REPLACE(REPLACE(NULLIF(LTRIM(RTRIM(@ClientName)), N''), '[', '[[]'), '%', '[%]'), '_', '[_]');
+
+    SELECT TOP (10)
+           c.FullName AS ClientName, n.NoteDate, n.Author, n.Note,
+           CAST(1 - VECTOR_DISTANCE('cosine', n.Embedding, @Vector) AS DECIMAL(4,3)) AS Similarity
+    FROM   trading.KycNote n
+    JOIN   trading.Client  c ON c.ClientId = n.ClientId
+    WHERE  n.Embedding IS NOT NULL
+      AND (@Pattern IS NULL OR c.FullName LIKE '%' + @Pattern + '%')
+    ORDER BY VECTOR_DISTANCE('cosine', n.Embedding, @Vector), n.KycNoteId;
+END
+GO
+
 /* The only write mcp_reader can make. It can add the server's audit rows (Source 'server') but never read or
    change them, and never write a procedure's row. */
 CREATE OR ALTER PROCEDURE mcp.WriteAudit
@@ -278,6 +321,7 @@ GRANT EXECUTE ON mcp.FindAccounts        TO mcp_reader;
 GRANT EXECUTE ON mcp.ListTrades          TO mcp_reader;
 GRANT EXECUTE ON mcp.GetPositions        TO mcp_reader;
 GRANT EXECUTE ON mcp.GetPortfolioSummary TO mcp_reader;
+GRANT EXECUTE ON mcp.SearchKycNotes      TO mcp_reader;
 GRANT EXECUTE ON mcp.WriteAudit          TO mcp_reader;
 GO
 

@@ -1,5 +1,6 @@
 using System.Data;
 using System.Security.Claims;
+using System.Text.Json;
 using Dapper;
 using Microsoft.Data.SqlClient;
 using TradingMcp.Auth;
@@ -89,8 +90,8 @@ public sealed class TradingRepository(Func<SqlConnection> connect, Func<ClaimsPr
     public Task<IReadOnlyList<Mover>> GetTopMovers(DateOnly? date, int count, CancellationToken ct) =>
         QueryAsync<Mover>("mcp.GetTopMovers", new { Date = ToDate(date), Count = count }, ct);
 
-    public Task<IReadOnlyList<Account>> FindAccounts(string name, CancellationToken ct) =>
-        QueryAsync<Account>("mcp.FindAccounts", new { Name = name }, ct);
+    public Task<IReadOnlyList<Account>> FindAccounts(string? name, string? country, CancellationToken ct) =>
+        QueryAsync<Account>("mcp.FindAccounts", new { Name = name, Country = country }, ct);
 
     public Task<IReadOnlyList<Trade>> ListTrades(
         Guid accountKey, DateOnly? from, DateOnly? to, string? ticker, int page, CancellationToken ct) =>
@@ -102,6 +103,11 @@ public sealed class TradingRepository(Func<SqlConnection> connect, Func<ClaimsPr
 
     public Task<IReadOnlyList<SectorSummary>> GetPortfolioSummary(Guid accountKey, CancellationToken ct) =>
         QueryAsync<SectorSummary>("mcp.GetPortfolioSummary", new { AccountKey = accountKey }, ct);
+
+    // The vector goes in as a JSON array, which the procedure converts to VECTOR(384).
+    public Task<IReadOnlyList<KycNote>> SearchKycNotes(float[] embedding, string? clientName, CancellationToken ct) =>
+        QueryAsync<KycNote>("mcp.SearchKycNotes",
+            new { Embedding = JsonSerializer.Serialize(embedding), ClientName = clientName }, ct);
 
     /// <summary>Writes one audit row. Deliberately not cancellable: an audit entry should survive a cancelled request.</summary>
     public async Task WriteAuditAsync(

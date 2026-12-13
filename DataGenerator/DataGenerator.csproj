@@ -14,10 +14,16 @@
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <!-- Microsoft.Data.SqlClient 8.0.0 pulls in Microsoft.Bcl.Cryptography 10.0.15, which has a known vulnerability. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <PackageReference Include="Microsoft.ML.Tokenizers" Version="3.0.0" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="XTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Data\Kyc\kyc-notes.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

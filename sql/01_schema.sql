@@ -1,4 +1,4 @@
-/* Tables and views for the trading demo. Needs SQL Server 2022+ or Azure SQL Database (for the ledger table). */
+/* Tables and views for the trading demo. Needs SQL Server 2025 or Azure SQL Database (for the ledger table and the VECTOR type). */
 
 /* Safety check: never create objects in a system database. */
 IF DB_NAME() IN (N'master', N'tempdb', N'model', N'msdb')
@@ -65,6 +65,22 @@ CREATE TABLE trading.Account (
     OpenedOn       DATE          NOT NULL
 );
 CREATE INDEX IX_Account_ClientId ON trading.Account(ClientId);
+
+/* Free-text notes in each client's KYC (know your customer) file, written by compliance staff, or by the client
+   through the customer portal (Author 'Customer portal'). Note keeps the text as written, personal details
+   included: the server redacts dates, passport numbers, phone numbers and email addresses on the way out.
+   Embedding is the redacted text as 384 numbers (all-MiniLM-L6-v2), filled in by the data generator's
+   --embeddings-only step; NULL until then. Row-level security (02_security.sql) filters it by ClientId. */
+CREATE TABLE trading.KycNote (
+    KycNoteId   INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_KycNote PRIMARY KEY,
+    KycNoteKey  UNIQUEIDENTIFIER NOT NULL CONSTRAINT DF_KycNote_Key DEFAULT (NEWID()) CONSTRAINT UQ_KycNote_Key UNIQUE,
+    ClientId    INT            NOT NULL CONSTRAINT FK_KycNote_Client REFERENCES trading.Client(ClientId),
+    NoteDate    DATE           NOT NULL,
+    Author      NVARCHAR(100)  NOT NULL,
+    Note        NVARCHAR(2000) NOT NULL,
+    Embedding   VECTOR(384)    NULL
+);
+CREATE INDEX IX_KycNote_ClientId ON trading.KycNote(ClientId);
 
 /* Which clients each caller may see. Row-level security in 02_security.sql filters Client, Account and Trade
    with it. CallerKey is a static token's name, or the Entra object ID (oid) of a user or app.

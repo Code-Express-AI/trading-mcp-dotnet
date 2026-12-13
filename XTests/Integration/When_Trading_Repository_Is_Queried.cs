@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using TradingMcp.Repository;
 using TradingMcp.Tools;
@@ -33,10 +34,45 @@ public class When_Trading_Repository_Is_Queried
         Assert.NotEmpty(await _repository.SearchInstruments(ticker[..3], default));
         Assert.NotEmpty(await _repository.GetPriceHistory(ticker, null, null, default));
         Assert.NotEmpty(await _repository.GetTopMovers(null, 5, default));
-        Assert.Contains(await _repository.FindAccounts(clientName, default), account => account.AccountKey == accountKey);
+        Assert.Contains(await _repository.FindAccounts(clientName, null, default), account => account.AccountKey == accountKey);
         Assert.NotEmpty(await _repository.ListTrades(accountKey, null, null, null, 1, default));
         Assert.NotEmpty(await _repository.GetPositions(accountKey, default));
         Assert.Contains(await _repository.GetPortfolioSummary(accountKey, default), summary => summary.Sector == "TOTAL");
+    }
+
+    // A note's own vector as the question finds that note first, with similarity 1, so no model is needed.
+    // The note comes back as written: the server, not the database, redacts it.
+    [IntegrationFact]
+    public async Task it_should_find_a_kyc_note_by_its_embedding()
+    {
+        var embedding = await IntegrationDatabase.QueryScalarAsync<string?>(
+            "SELECT TOP 1 CAST(Embedding AS NVARCHAR(MAX)) FROM trading.KycNote WHERE Embedding IS NOT NULL ORDER BY KycNoteId");
+        Assert.SkipWhen(embedding is null, "The KYC notes have no embeddings. Run: dotnet run --project DataGenerator -- --embeddings-only");
+
+        var notes = await _repository.SearchKycNotes(JsonSerializer.Deserialize<float[]>(embedding!)!, "Thompson", default);
+
+        var closest = notes[0];
+        Assert.Equal("Giovanny Thompson", closest.ClientName);
+        Assert.Equal(1.000m, closest.Similarity);
+        Assert.Contains("P1234567", closest.Note);
+    }
+
+    [IntegrationFact]
+    public async Task it_should_find_the_planted_clients_by_country()
+    {
+        var accounts = await _repository.FindAccounts(null, "Antarctica", default);
+
+        Assert.Equal(
+            ["Desmond Quayle", "Ingrid Halvorsen", "Margot Ellery", "Nils Penguin"],
+            accounts.Select(account => account.ClientName).Distinct().Order());
+    }
+
+    [IntegrationFact]
+    public async Task it_should_refuse_a_country_with_no_clients()
+    {
+        var exception = await Assert.ThrowsAsync<ToolArgumentException>(() => _repository.FindAccounts(null, "Atlantis", default));
+
+        Assert.Equal("No clients in that country. Use the country's full English name, for example 'United Kingdom'.", exception.Message);
     }
 
     [IntegrationFact]
@@ -44,7 +80,7 @@ public class When_Trading_Repository_Is_Queried
     {
         var clientName = await ClientNameAsync(await AnAccountWithPositionsAsync());
 
-        var accounts = await _repository.FindAccounts(clientName, default);
+        var accounts = await _repository.FindAccounts(clientName, null, default);
 
         Assert.All(accounts, account => Assert.Contains("XXXXX", account.AccountNumber));
     }
@@ -52,8 +88,8 @@ public class When_Trading_Repository_Is_Queried
     [IntegrationFact]
     public async Task it_should_treat_like_wildcards_in_search_text_as_literal_characters()
     {
-        Assert.Empty(await _repository.FindAccounts("%%", default));
-        Assert.Empty(await _repository.FindAccounts("__", default));
+        Assert.Empty(await _repository.FindAccounts("%%", null, default));
+        Assert.Empty(await _repository.FindAccounts("__", null, default));
         Assert.Empty(await _repository.SearchInstruments("%", default));
         Assert.Empty(await _repository.SearchInstruments("_", default));
     }

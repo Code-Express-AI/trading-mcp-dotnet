@@ -49,17 +49,33 @@ internal static class SeedData
 
     public static int MaxInstruments => CompanyNamePrefixes.Count * CompanyNameSuffixes.Count;
 
-    // The docs and videos search for "Thompson", so these two clients always exist, whatever the seed or Bogus version.
-    // Every Thompson gets at least two accounts (AccountGenerator) and is visible to every token (CallerClientGenerator),
-    // so a search for "Thompson" always finds at least four accounts. With seed 42, Bogus picks these names anyway.
+    // These clients always exist, whatever the seed or Bogus version. The docs and videos search for "Thompson",
+    // John Smith holds a planted KYC note for the prompt-injection tests, and the four clients in Antarctica (where
+    // no one lives) are for a compliance check: Nils Penguin has seven inheritances in a year (Data/Kyc/kyc-notes.json).
+    // A null country is picked at random, as for any other client. Each gets at least two
+    // accounts (AccountGenerator) and is visible to every token (CallerClientGenerator), as is every other Thompson,
+    // so a search for "Thompson" always finds at least four accounts. With seed 42, Bogus picks the Thompsons anyway.
     public const string ExampleLastName = "Thompson";
     public const int ExampleClientMinimumAccounts = 2;
 
-    public static IReadOnlyDictionary<int, string> ExampleClientFirstNames { get; } = new Dictionary<int, string>
-    {
-        [34] = "Giovanny",
-        [53] = "Tessie"
-    };
+    public const string PlantedCountry = "Antarctica";
 
-    public static bool IsExampleClient(Client client) => client.FullName.EndsWith($" {ExampleLastName}", StringComparison.Ordinal);
+    public static IReadOnlyDictionary<int, (string FirstName, string LastName, string? Country)> ExampleClients { get; } =
+        new Dictionary<int, (string, string, string?)>
+        {
+            [34] = ("Giovanny", ExampleLastName, null),
+            [53] = ("Tessie", ExampleLastName, null),
+            [71] = ("John", "Smith", null),
+            [88] = ("Nils", "Penguin", PlantedCountry),
+            [107] = ("Margot", "Ellery", PlantedCountry),
+            [126] = ("Desmond", "Quayle", PlantedCountry),
+            [145] = ("Ingrid", "Halvorsen", PlantedCountry)
+        };
+
+    public static bool IsExampleClient(Client client) =>
+        client.FullName.EndsWith($" {ExampleLastName}", StringComparison.Ordinal)
+        || ExampleClients.Values.Any(example => client.FullName == $"{example.FirstName} {example.LastName}");
+
+    public static bool IsExampleClientName(string firstName, string lastName) =>
+        ExampleClients.Values.Any(example => example.FirstName == firstName && example.LastName == lastName);
 }

@@ -29,6 +29,37 @@ public class When_Generator_Options_Are_Parsed : IDisposable
         Assert.Equal(3, options.Years);
         Assert.Equal(40, options.TradesPerAccount);
         Assert.Equal(new DateTime(2026, 3, 14), options.EndDate);
+        Assert.Equal(LoadMode.DataOnly, options.Mode);
+        Assert.Equal(Path.Combine(_directory.Path, ".cache", "all-MiniLM-L6-v2"), options.ModelDirectory);
+    }
+
+    [Theory]
+    [InlineData("--data-only", nameof(LoadMode.DataOnly))]
+    [InlineData("--embeddings-only", nameof(LoadMode.EmbeddingsOnly))]
+    [InlineData("--all", nameof(LoadMode.All))]
+    public void it_should_parse_the_load_mode(string flag, string expected)
+    {
+        Assert.Equal(expected, Parse(flag).Mode.ToString());
+    }
+
+    [Fact]
+    public void it_should_reject_more_than_one_load_mode()
+    {
+        Assert.Equal("Use only one of --data-only, --embeddings-only and --all.", ParseError(["--data-only", "--all"]));
+    }
+
+    [Fact]
+    public void it_should_reject_reset_with_embeddings_only()
+    {
+        Assert.Equal(
+            "--reset deletes the data before loading it, so use it with --data-only or --all, not --embeddings-only.",
+            ParseError(["--embeddings-only", "--reset"]));
+    }
+
+    [Fact]
+    public void it_should_reject_a_value_for_a_load_mode()
+    {
+        Assert.Equal("--all doesn't take a value. Use --all on its own.", ParseError(["--all=true"]));
     }
 
     [Fact]

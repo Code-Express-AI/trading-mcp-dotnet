@@ -17,10 +17,17 @@ internal static class SyntheticData
         var prices = PriceGenerator.Generate(random, instruments, tradingDays);
         var clients = ClientGenerator.Generate(options.Seed, options.ClientCount, tradingDays[0]);
         var accounts = AccountGenerator.Generate(random, clients, instruments, tradingDays[0], tradingDays[^1]);
-        var trades = TradeGenerator.Generate(random, accounts, instruments, prices, tradingDays, options.TradesPerAccount);
+        var trades = TradeGenerator.Generate(random, accounts, instruments, prices, tradingDays, options.TradesPerAccount)
+            .Concat(PlantedLosses.ThompsonTrades(clients, accounts, instruments, prices, tradingDays))
+            .OrderBy(trade => trade.Timestamp)
+            .ToList();
 
         var callerClients = CallerClientGenerator.Generate(clients);
+        var handWrittenNotes = KycNoteLoader.Load(clients, endDate);
+        var kycNotes = handWrittenNotes
+            .Concat(KycNoteGenerator.Generate(random, clients, handWrittenNotes.Select(note => note.ClientId).ToHashSet(), endDate))
+            .ToList();
 
-        return new GeneratedData(instruments, prices, clients, accounts, trades, callerClients);
+        return new GeneratedData(instruments, prices, clients, accounts, trades, callerClients, kycNotes);
     }
 }
