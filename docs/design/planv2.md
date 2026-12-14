@@ -25,6 +25,7 @@ What v2 changes, step by step. The code from v1 is tagged [`v1-videos-1-7`](http
 | 17 | Production checklist: Resource Governor, not built | ☑ | ☑ |
 | 18 | Production checklist: one app identity, not a database user per person | ☑ | ☐ |
 | 19 | "Before you go to production" as its own document, by NIST CSF 2.0 function | ☑ | ☐ |
+| 20 | Investigate the current status of CIMD, and Entra ID support for it and for DCR | ☑ | ☐ |
 
 ## Steps
 
@@ -304,6 +305,14 @@ Also suggested, not planned: certificate signing instead of ownership chaining (
 
 Monitoring of the database and App Service stays out of scope. The repository's own security design is described against OWASP; the production checklist against NIST CSF 2.0. The document borrows CSF's six headings to organize the checklist and says so in one sentence: it doesn't claim the project follows CSF. Step 12: a page of its own, `docs/owasp-mcp-top-10.md`, linked from the README's "Security design" in one line; the README's layer table stays as it is. The page lists the [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/) (checked 14 Dec: "Phase 3 – Beta Release and Pilot Testing", risks `MCP01:2025` to `MCP10:2025`), each risk with the layer of this repo that handles it. Framed honestly: the project was built without OWASP, from first principles, and checked against the list once it was done; it wasn't designed from it. The README's "Security design" gets one line naming both standards and linking both pages. Wording everywhere: "checked against" OWASP and "organized by" NIST CSF 2.0, never "compliant with": neither certifies anything here. Most risks map to something built: MCP01 tokens and secrets, MCP02 scope creep (exactly one role), MCP04 supply chain (Dependabot, lock files), MCP05 command injection (stored procedures only, argument checks), MCP06 prompt injection (KYC notes as data), MCP07 authentication and authorization, MCP08 audit and telemetry, MCP10 over-sharing (masking, redaction, row-level security). Two are someone else's job, and the table says so: MCP03 tool poisoning is mostly the host's side (our tool descriptions are fixed in code), and MCP09 shadow MCP servers is the organization's (it goes under Govern in the production checklist, step 19). Also worth linking: OWASP's MCP Security Cheat Sheet and the GenAI Security Project's "A Practical Guide for Secure MCP Server Development" (16 Feb 2026).
 
+**Step 20 (added 14 Dec): investigate the current status of client ID metadata documents (CIMD).** Microsoft's MCP Live stream (Dec 2026) said MCP clients should now register with CIMD rather than dynamic client registration (DCR). The MCP spec says clients should use CIMD and may still use DCR; CIMD itself is still an IETF draft. Find out, from the MCP auth spec, the IETF draft and Microsoft's docs, not from memory:
+
+- Where CIMD stands: the spec's current wording for each registration route, and the draft's status.
+- Whether Entra ID supports CIMD, and whether it still has no DCR (guide 5 says it doesn't offer DCR; unchecked since v1).
+- Which hosts use CIMD today, and whether Claude Code and Copilot still connect to the Entra setup the same way.
+
+Nothing to build: this repo uses pre-registered Entra clients, which is neither CIMD nor DCR, and the spec still allows that. The findings feed the video plan and step 12: guide 5 ("Other interactive MCP clients may not") says clients "normally" register through DCR, which is out of date. Reword it, and say whether Entra supports CIMD only once Microsoft's docs confirm it either way.
+
 **Optional, may never be done:**
 
 - Microsoft Foundry as a client: an agent that calls the MCP server with its own identity. Only if it runs on a free tier.
@@ -319,7 +328,6 @@ Monitoring of the database and App Service stays out of scope. The repository's 
 - The token stored on the user's machine.
 - How long the audit log and server logs are kept.
 - MCP Inspector, GitHub Copilot and Claude Code all still connect now that the server refuses unknown `Origin` headers.
-- **CIMD and Entra (step 9).** Microsoft's MCP Live stream (Dec 2026) said MCP auth now uses client ID metadata documents (CIMD) instead of dynamic client registration. Check whether that changes anything for the Entra setup, which uses app registrations, and whether Claude Code and Copilot still connect the same way. Unverified; check the MCP auth spec and Microsoft's docs.
 - **Tool descriptions (step 4).** The GitHub MCP server team said tool descriptions are where agents go wrong and where most of the effort should go. The skill for adding tools should make the description a required, reviewed part of every new tool, with a short checklist (what it returns, when not to use it, what each argument means).
 - **VS Code re-approval.** VS Code asks for approval again when an MCP server's configuration changes, and organizations can restrict which servers developers may use. Worth one line in guide 2 (step 12) if it shows up during the recording.
 
