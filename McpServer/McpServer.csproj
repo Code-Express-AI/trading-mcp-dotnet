@@ -6,6 +6,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>TradingMcp</RootNamespace>
     <UserSecretsId>trading-mcp-server</UserSecretsId>
+    <!-- packages.lock.json records every package, indirect ones too, so Dependabot can raise alerts for them. On CI
+         (GitHub sets CI=true), restore fails if the packages don't match the lock file. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
   </PropertyGroup>
 
   <ItemGroup>

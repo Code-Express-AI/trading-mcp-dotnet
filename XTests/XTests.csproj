@@ -10,6 +10,10 @@
     <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
     <!-- xUnit1051 asks for TestContext.Current.CancellationToken on every async call; that's noise in these short tests. -->
     <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+    <!-- packages.lock.json records every package, indirect ones too, so Dependabot can raise alerts for them. On CI
+         (GitHub sets CI=true), restore fails if the packages don't match the lock file. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
   </PropertyGroup>
 
   <ItemGroup>

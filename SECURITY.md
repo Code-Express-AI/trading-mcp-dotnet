@@ -19,7 +19,7 @@ Several checks run without anyone having to remember them:
 
 | Check | What it does | Where |
 |-------|--------------|-------|
-| Dependabot alerts and security updates | Raises an alert when a package has a known vulnerability, and opens a pull request with the fix | GitHub settings, default branch |
+| Dependabot alerts and security updates | Raises an alert when a package has a known vulnerability, and opens a pull request with the fix. Each project's `packages.lock.json` lists the packages other packages pull in, so it can see those too | GitHub settings, default branch |
 | Dependabot version updates | Opens one pull request a month with every package update, which CI tests before it's merged | [`.github/dependabot.yml`](.github/dependabot.yml) |
 | Vulnerable package check | Fails the build if any package, including the ones other packages pull in, has a known vulnerability | Last step of [`.github/workflows/build.yml`](.github/workflows/build.yml) |
 | Weekly check on v1 | Runs the same check on `release/v1` every Monday, because Dependabot only watches the default branch | [`.github/workflows/v1-vulnerabilities.yml`](.github/workflows/v1-vulnerabilities.yml) |
@@ -40,3 +40,5 @@ gh run view <run-id> --log-failed  # the failed step's output
 3. **15:48 UTC, the fix.** Commit `9b01a91` pinned the package to the fixed version, 10.0.16, with one line in each project file. The build went green.
 
 The README change had nothing to do with it: the advisory had just been published, and the next build was the first to see it. A check that only ran when packages changed would have missed it.
+
+Dependabot raised no alert that day: without lock files, it only saw the packages the project files name, not the ones they pull in. Each project now has a lock file, `packages.lock.json`, which lists every package.

@@ -12,11 +12,11 @@ public class When_Rejected_Requests_Are_Logged
 
     private readonly RecordingLogger _log = new();
 
-    private async Task<DefaultHttpContext> RunAsync(int statusCode, string? authorization = null, string? callerName = null)
+    private async Task<DefaultHttpContext> RunAsync(int statusCode, string? authorization = null, string? callerName = null, string path = "/mcp")
     {
         var context = new DefaultHttpContext();
         context.Request.Method = "POST";
-        context.Request.Path = "/mcp";
+        context.Request.Path = path;
         context.Request.Headers.Authorization = authorization;
         context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.7");
         if (callerName is not null)
@@ -59,6 +59,18 @@ public class When_Rejected_Requests_Are_Logged
         var message = Assert.Single(_log.Entries).Message;
         Assert.DoesNotContain(Token, message);
         Assert.Contains("(Authorization header sent: True)", message);
+    }
+
+    // Otherwise a request for /mcp%0A... would add a line of its own choosing to the log (log forging).
+    [Fact]
+    public async Task it_should_keep_each_rejected_request_on_one_line()
+    {
+        await RunAsync(StatusCodes.Status401Unauthorized, path: "/mcp\r\nRejected POST /mcp with 401 for caller admin", callerName: "eve\nmallory");
+
+        var message = Assert.Single(_log.Entries).Message;
+        Assert.DoesNotContain('\n', message);
+        Assert.DoesNotContain('\r', message);
+        Assert.Contains("for caller evemallory", message);
     }
 
     [Theory]
