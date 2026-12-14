@@ -31,7 +31,7 @@ I'll show you how to:
   - Stored-procedure-only database access
   - Row-level security, so each caller sees only its own clients
   - Data masking
-  - A database audit log of every tool call, written by both the server and the database itself, whose rows can't be changed or deleted, even by `sa`
+  - A database audit log of every tool call, written by both the server and the database itself, whose rows even `sa` can't change or delete, and where a saved digest reveals any other tampering
 
 ![A tool call's path from the host through the MCP server to SQL Server, with every security check it passes](security-layers.png)
 
@@ -202,9 +202,11 @@ Each layer grants only what's needed, and holds even if the one above it fails.
 | What the database allows | `EXECUTE` on the stored procedures and nothing else: `DENY` on every table, fixed columns, row limits, no dynamic SQL |
 | Which rows | Row-level security: each caller sees only the clients it's mapped to, and their accounts and trades |
 | What leaks | Account numbers and emails are masked, and unexpected database errors never reach the model, only a generic message |
-| What's recorded | Every call, in an append-only ledger table whose rows even `sa` can't change or delete, with a hash chain that shows tampering when checked against a saved digest. The server writes a row with the outcome, and each stored procedure writes its own before it returns any data, so a call that bypasses the server still leaves a row |
+| What's recorded | Every call, in an append-only ledger table whose rows even `sa` can't change or delete. `sa` could still drop the whole database and rebuild it, so on Azure the digests go to immutable Blob Storage, out of `sa`'s reach, and checking the database against them reveals the tampering ([guide 4](docs/04-azure-deployment.md#optional-auditing-and-ledger-digests)). The server writes a row with the outcome, and each stored procedure writes its own before it returns any data, so a call that bypasses the server still leaves a row |
 
 There's nothing for server-side request forgery (SSRF) to exploit: no tool takes a URL, and the server only connects to its own database and, with Entra ID, to Microsoft's sign-in service, both at addresses set in configuration. In short, SSRF does not apply.
+
+Where a reporting copy of the data or a semantic layer already exists, I'd point the server at that rather than at the system the business runs on; many companies don't have one, so this example doesn't assume one. A read-only replica won't work as it stands: each stored procedure writes its own audit rows, and a replica refuses writes.
 
 Before using this pattern with a real database, see [Before you go to production](docs/04-azure-deployment.md#before-you-go-to-production).
 
