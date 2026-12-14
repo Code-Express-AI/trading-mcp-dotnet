@@ -65,6 +65,25 @@ public class When_Startup_Database_Errors_Are_Described
         Assert.DoesNotContain("docker", description);
     }
 
+    private const string ManagedIdentityConnectionString =
+        "Server=tcp:example.database.windows.net,1433;Database=TradingDemo;Authentication=Active Directory Managed Identity";
+
+    [Fact]
+    public void it_should_point_at_the_azure_script_when_the_managed_identity_is_rejected()
+    {
+        Assert.Equal(
+            "SQL Server rejected the login for the app's managed identity. Check the database has a user for it: run sql/06_azure.sql with MCP_APP_IDENTITY set to the App Service name.",
+            StartupDatabaseCheck.Describe(18456, "Original SQL Server message.", ManagedIdentityConnectionString, isLocal: false));
+    }
+
+    [Fact]
+    public void it_should_name_the_managed_identity_when_it_cannot_run_the_procedures()
+    {
+        Assert.StartsWith(
+            "The app's managed identity isn't allowed",
+            StartupDatabaseCheck.Describe(229, "Original SQL Server message.", ManagedIdentityConnectionString, isLocal: false));
+    }
+
     [Fact]
     public void it_should_suggest_the_sql_scripts_when_the_procedures_are_missing_outside_development()
     {

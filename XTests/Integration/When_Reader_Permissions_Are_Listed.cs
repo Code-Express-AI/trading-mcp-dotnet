@@ -119,9 +119,9 @@ public class When_Reader_Permissions_Are_Listed
 
     // The columns are formatted in C#: in this contained database, catalog names and string literals have
     // different collations, so joining them in SQL fails.
-    private static async Task<string[]> ListExplicitPermissionsAsync(string user)
+    internal static async Task<string[]> ListExplicitPermissionsAsync(string user, string? database = null)
     {
-        var admin = IntegrationDatabase.AdminConnectionString();
+        var admin = IntegrationDatabase.AdminConnectionString(database);
 
         var permissions = await ReadRowsAsync(
             """

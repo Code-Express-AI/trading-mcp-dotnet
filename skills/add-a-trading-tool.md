@@ -78,7 +78,7 @@ Add a `CREATE OR ALTER PROCEDURE mcp.<Name>` to `sql/03_procedures.sql`, copying
 - For checks only the database can make, such as an unknown key, `THROW 5000x, N'<what the model should do instead>', 1;`. Use the next free number. A row the caller can't see gets the same message as a missing one.
 - `LIKE` searches escape `[`, `%` and `_`, as `mcp.FindAccounts` does.
 
-Then add `GRANT EXECUTE ON mcp.<Name> TO mcp_reader;` to the list at the end of the file.
+Then add `GRANT EXECUTE ON mcp.<Name> TO mcp_reader;` to the list at the end of the file, and the same line for the Azure app identity to the list in `sql/06_azure.sql` (`TO [$(MCP_APP_IDENTITY)]`). `When_The_App_Identity_Is_Granted` fails if the two lists differ.
 
 ## Step 6: the C# tool
 
@@ -92,7 +92,7 @@ Then add `GRANT EXECUTE ON mcp.<Name> TO mcp_reader;` to the list at the end of 
 
 ## Step 7: the tests
 
-- `XTests/Integration/When_Mcp_Reader_Permissions_Are_Listed.cs`: add the new `GRANT EXECUTE` line to the expected list, in alphabetical order.
+- `XTests/Integration/When_Reader_Permissions_Are_Listed.cs`: add the new `GRANT EXECUTE` line to the expected list, in alphabetical order.
 - `XTests/McpServer/When_Trading_Tools_Are_Called.cs`: one line in `InvalidCalls` for each argument check, and a call in the valid-arguments test.
 - `XTests/Integration/When_Trading_Repository_Is_Queried.cs`: a call in `it_should_map_the_results_of_every_stored_procedure`, plus a test for each `THROW` message.
 - **Client data:** a test in `When_Rows_Are_Filtered_By_Caller.cs` that one trader sees only their clients' rows, an unmapped caller sees none, and compliance sees them all.
@@ -119,7 +119,7 @@ Show the new procedure, its grant and any new table in full, then this list.
 
 - [ ] Every column returned is needed, and no integer ID.
 - [ ] A row limit in the procedure.
-- [ ] One `GRANT EXECUTE`, on this procedure only.
+- [ ] One `GRANT EXECUTE`, on this procedure only, in `03_procedures.sql` and in `06_azure.sql`.
 - [ ] A new table with client data has a row-level security predicate.
 - [ ] `git diff --stat` shows no file changed that this skill doesn't name.
 

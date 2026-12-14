@@ -11,7 +11,7 @@ Choose the simplest readable solution that solves the real problem (KISS). Don't
 - `McpServer/` is the ASP.NET Core minimal API that hosts the MCP server. It contains tools, the repository, authentication, rate limiting and auditing.
 - `DataGenerator/` is a console app that generates synthetic trading data and loads it into the database.
 - `XTests/` holds the xUnit tests: unit tests in `DataGenerator/` and `McpServer/`, and integration tests against the Docker SQL Server in `Integration/`.
-- `sql/` holds the database scripts. Run them in order: `00` creates the database, `01` the schema, `02` the security setup, `03` the stored procedures and final permissions, `04` the tables added since, `05` the `soc` schema and its `soc_reader` user, which the monitoring tool (Grafana) reads the audit log through. On an existing database, `docker compose run --rm db-init` runs `03`, `04` and `05` again, keeping the data.
+- `sql/` holds the database scripts. Run them in order: `00` creates the database, `01` the schema, `02` the security setup, `03` the stored procedures and final permissions, `04` the tables added since, `05` the `soc` schema and its `soc_reader` user, which the monitoring tool (Grafana) reads the audit log through, `06` (Azure only) the database user for the server's managed identity, with the same rights as `mcp_reader`. On an existing database, `docker compose run --rm db-init` runs `03`, `04` and `05` again, keeping the data.
 - `docker/` and `docker-compose.yml` run the local SQL Server container and the `db-init` job.
 - `docs/` holds the step-by-step guides that the README links to.
 

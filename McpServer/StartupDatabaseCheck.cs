@@ -30,8 +30,14 @@ internal static class StartupDatabaseCheck
     {
         var connection = new SqlConnectionStringBuilder(connectionString);
         const string runScripts = "Run the scripts in the sql folder against the database, in order.";
+
+        // On Azure the server can connect as its App Service's managed identity: no user name, no password.
+        var isManagedIdentity = connection.Authentication == SqlAuthenticationMethod.ActiveDirectoryManagedIdentity;
+        var user = isManagedIdentity ? "The app's managed identity" : $"'{connection.UserID}'";
         return errorNumber switch
         {
+            18456 when isManagedIdentity => "SQL Server rejected the login for the app's managed identity. " +
+                "Check the database has a user for it: run sql/06_azure.sql with MCP_APP_IDENTITY set to the App Service name.",
             18456 => $"SQL Server rejected the login for '{connection.UserID}'. " + (isLocal
                 ? "Check the password matches MCP_READER_PASSWORD in your .env file."
                 : "Check the password in the Trading connection string matches the one mcp_reader was created with."),
@@ -39,7 +45,7 @@ internal static class StartupDatabaseCheck
                 ? "Run: docker compose run --rm db-init"
                 : "Check the database name in the Trading connection string."),
             2812 => "The mcp stored procedures don't exist. " + (isLocal ? "Run: docker compose run --rm db-init" : runScripts),
-            229 => $"'{connection.UserID}' isn't allowed to run the mcp stored procedures. " +
+            229 => $"{user} isn't allowed to run the mcp stored procedures. " +
                    (isLocal ? "Run: docker compose run --rm db-init" : runScripts),
             // 0 is how macOS and Linux report a failed connection; the others are the Windows equivalents.
             0 or -2 or 2 or 53 or 258 or 10060 or 10061 or 11001 => $"Couldn't connect to SQL Server at {connection.DataSource}. " + (isLocal
