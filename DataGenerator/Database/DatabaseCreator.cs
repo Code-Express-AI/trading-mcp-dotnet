@@ -4,12 +4,12 @@ using Microsoft.Data.SqlClient;
 namespace TradingDataGenerator.Database;
 
 // For the local Docker setup only: if the database doesn't exist yet, creates it by running the scripts in the sql
-// folder, 00 to 04, exactly as docker compose run --rm db-init does. So the quick start needs no db-init step.
+// folder, 00 to 05, exactly as docker compose run --rm db-init does. So the quick start needs no db-init step.
 // An existing database is left alone; db-init updates one.
 internal static partial class DatabaseCreator
 {
     private static readonly string[] Scripts =
-        ["01_schema.sql", "02_security.sql", "03_procedures.sql", "04_added_tables.sql"];
+        ["01_schema.sql", "02_security.sql", "03_procedures.sql", "04_added_tables.sql", "05_soc.sql"];
 
     public static async Task<bool> CreateIfMissingAsync(string connectionString, LocalDatabase local, TextWriter output)
     {
@@ -33,7 +33,8 @@ internal static partial class DatabaseCreator
         {
             await output.WriteLineAsync($"Running {script}...");
             await RunScriptAsync(connectionString, Path.Combine(local.SqlDirectory, script),
-                text => text.Replace("$(MCP_READER_PASSWORD)", local.ReaderPassword));
+                text => text.Replace("$(MCP_READER_PASSWORD)", local.ReaderPassword)
+                            .Replace("$(SOC_READER_PASSWORD)", local.SocReaderPassword ?? ""));
         }
 
         return true;

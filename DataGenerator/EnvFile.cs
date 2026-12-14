@@ -35,9 +35,11 @@ internal static class EnvFile
         }.ConnectionString;
 
         var readerPassword = values.GetValueOrDefault("MCP_READER_PASSWORD");
+        var socReaderPassword = values.GetValueOrDefault("SOC_READER_PASSWORD");
         return (connectionString, new LocalDatabase(
             Path.Combine(Path.GetDirectoryName(path)!, "sql"),
-            string.IsNullOrWhiteSpace(readerPassword) ? null : readerPassword));
+            string.IsNullOrWhiteSpace(readerPassword) ? null : readerPassword,
+            string.IsNullOrWhiteSpace(socReaderPassword) ? null : socReaderPassword));
     }
 
     // Searches upwards, so it works from the repository root or from the DataGenerator folder.

@@ -45,6 +45,7 @@ services:
     environment:
       SA_PASSWORD: ${SA_PASSWORD:?Copy .env.example to .env and set SA_PASSWORD}
       MCP_READER_PASSWORD: ${MCP_READER_PASSWORD:?Copy .env.example to .env and set MCP_READER_PASSWORD}
+      SOC_READER_PASSWORD: ${SOC_READER_PASSWORD:-}   # optional: empty, and 05_soc.sql creates no soc_reader
       RECREATE: ${RECREATE:-0}
     entrypoint: ["/bin/bash", "/init/init-db.sh"]
     volumes:

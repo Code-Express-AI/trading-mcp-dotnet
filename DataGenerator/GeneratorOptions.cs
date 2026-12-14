@@ -231,4 +231,4 @@ internal enum LoadMode
 }
 
 // Where the local Docker setup keeps the SQL scripts, and the mcp_reader password 02_security.sql needs.
-internal sealed record LocalDatabase(string SqlDirectory, string? ReaderPassword);
+internal sealed record LocalDatabase(string SqlDirectory, string? ReaderPassword, string? SocReaderPassword = null);

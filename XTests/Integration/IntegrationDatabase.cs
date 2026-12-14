@@ -45,6 +45,12 @@ internal static class IntegrationDatabase
 
     public static string ReaderPassword => EnvValues.Value!["MCP_READER_PASSWORD"];
 
+    // Null if .env has no SOC_READER_PASSWORD, as in a .env copied before 05_soc.sql existed.
+    public static string? SocReaderConnectionString =>
+        EnvValues.Value!.TryGetValue("SOC_READER_PASSWORD", out var password) && password.Length > 0
+            ? Build("soc_reader", password, DatabaseName)
+            : null;
+
     public static string Build(string user, string password, string database, bool trustServerCertificate = true) =>
         new SqlConnectionStringBuilder
         {

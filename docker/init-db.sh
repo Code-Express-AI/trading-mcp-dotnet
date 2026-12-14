@@ -1,6 +1,6 @@
 #!/bin/bash
 # Creates the demo database and runs the SQL scripts in order. On a database that already exists, it updates it
-# instead: it runs the two scripts that are safe to run again (03 and 04), keeping the data and the audit log.
+# instead: it runs the three scripts that are safe to run again (03, 04 and 05), keeping the data and the audit log.
 # Runs inside the db-init container.
 set -euo pipefail
 
@@ -18,6 +18,8 @@ if [ "$exists" = "1" ]; then
     run -d "$DB" -i /sql/03_procedures.sql
     echo "Running 04_added_tables.sql..."
     run -d "$DB" -i /sql/04_added_tables.sql
+    echo "Running 05_soc.sql..."
+    run -d "$DB" -i /sql/05_soc.sql
     echo
     echo "Done. Restart the MCP server to pick up any new tools."
     echo "To delete the database and start again instead:  docker compose run --rm -e RECREATE=1 db-init"
@@ -42,6 +44,10 @@ run -d "$DB" -i /sql/03_procedures.sql
 
 echo "Running 04_added_tables.sql..."
 run -d "$DB" -i /sql/04_added_tables.sql
+
+echo "Running 05_soc.sql..."
+# sqlcmd fills in $(SOC_READER_PASSWORD) from the container's environment.
+run -d "$DB" -i /sql/05_soc.sql
 
 cat <<EOF
 
