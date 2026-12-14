@@ -1,0 +1,14 @@
+# LiteLLM, an AI gateway between the host (Claude Code) and the model. It passes every request on to Anthropic, and
+# sends the conversation (the question, the tool calls and the answer) to Grafana over OpenTelemetry, next to the
+# MCP server's own logs. The tool call ID joins them.
+model_list:
+  - model_name: "*"                      # any model name the host asks for
+    litellm_params:
+      model: "anthropic/*"
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY   # what the host sends as its key (ANTHROPIC_AUTH_TOKEN)
+
+litellm_settings:
+  callbacks: ["otel"]

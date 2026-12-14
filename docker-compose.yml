@@ -71,6 +71,27 @@ services:
       - ./docker/grafana/soc-datasource.yaml:/otel-lgtm/grafana/conf/provisioning/datasources/soc.yaml:ro
       - ./docker/grafana/soc-alerts.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/soc.yaml:ro
 
+  # Optional: LiteLLM, an AI gateway in front of the model, so Grafana shows the question and the answer too. Only
+  # starts when asked (profile "gateway"), and needs an Anthropic API key: every call is charged to it. Claude Code
+  # uses it when ANTHROPIC_BASE_URL is http://localhost:4000. Sends to the Grafana container (profile "observability").
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.113.4
+    profiles: ["gateway"]
+    container_name: trading-litellm
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}         # empty: every model call through the gateway fails
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-sk-litellm-ChangeMe-2026x}   # never empty: LiteLLM would accept any caller
+      OTEL_EXPORTER: otlp_grpc
+      OTEL_ENDPOINT: http://grafana:4317
+      OTEL_SERVICE_NAME: litellm
+      LITELLM_OTEL_INTEGRATION_ENABLE_EVENTS: "true"              # send log records, not only traces
+      OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: "true"  # include the messages themselves
+    volumes:
+      - ./docker/litellm/config.yaml:/app/config.yaml:ro
+
 volumes:
   sqlserver-2025-data:
   grafana-data:
