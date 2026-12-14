@@ -1,0 +1,18 @@
+# Grafana reads the audit log as soc_reader (sql/05_soc.sql), which may only read the soc views and functions.
+# Grafana fills in $SOC_READER_PASSWORD from the container's environment (docker-compose.yml).
+apiVersion: 1
+
+datasources:
+  - name: SOC (SQL Server)
+    type: mssql
+    uid: soc
+    url: sqlserver:1433
+    user: soc_reader
+    editable: false
+    jsonData:
+      database: TradingDemo
+      encrypt: "true"
+      tlsSkipVerify: true   # local only: the Docker SQL Server's certificate is self-signed
+      maxOpenConns: 2
+    secureJsonData:
+      password: $SOC_READER_PASSWORD

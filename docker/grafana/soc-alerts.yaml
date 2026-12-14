@@ -1,0 +1,49 @@
+# The alert rule: a caller who reads more than 30 different clients in 10 minutes. One tool call returns at most
+# 25 accounts, so a single question can't set it off; a sweep through the client list does. It counts clients, not
+# calls, so a busy morning of normal questions doesn't set it off either. Grafana checks every minute, and the rule
+# fires straight away. It shows under Alerting > Alert rules, with one alert per caller.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: SOC
+    folder: SOC
+    interval: 1m
+    rules:
+      - uid: soc-clients-read
+        title: Caller read many different clients
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: high
+        annotations:
+          summary: '{{ $labels.Caller }} read {{ $values.A.Value }} different clients in 10 minutes.'
+          description: >-
+            Who looked at which clients: as db_owner, join trading.AuditLogClient to trading.AuditLog on AuditId,
+            for CallerKey {{ $labels.CallerKey }}.
+        data:
+          - refId: A
+            datasourceUid: soc
+            relativeTimeRange:
+              from: 600
+              to: 0
+            model:
+              refId: A
+              format: table
+              editorMode: code
+              rawQuery: true
+              rawSql: >-
+                SELECT CallerKey, ISNULL(Caller, CallerKey) AS Caller, ClientsRead
+                FROM soc.ClientsReadPerCaller($__timeFrom(), $__timeTo())
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [30]

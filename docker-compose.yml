@@ -63,8 +63,13 @@ services:
       - "127.0.0.1:3000:3000"   # Grafana
       - "127.0.0.1:4317:4317"   # OpenTelemetry (gRPC)
       - "127.0.0.1:4318:4318"   # OpenTelemetry (HTTP)
+    environment:
+      SOC_READER_PASSWORD: ${SOC_READER_PASSWORD:-}   # for the SOC data source; empty, and it can't connect
     volumes:
       - grafana-data:/data
+      # The SOC data source and alert rule (docker/grafana), next to the image's own provisioning files.
+      - ./docker/grafana/soc-datasource.yaml:/otel-lgtm/grafana/conf/provisioning/datasources/soc.yaml:ro
+      - ./docker/grafana/soc-alerts.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/soc.yaml:ro
 
 volumes:
   sqlserver-2025-data:
