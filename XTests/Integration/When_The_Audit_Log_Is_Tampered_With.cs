@@ -29,6 +29,15 @@ public class When_The_Audit_Log_Is_Tampered_With
         Assert.Equal(AppendOnlyLedgerTable, exception.Number);
     }
 
+    // Which clients each call returned is a ledger table too.
+    [IntegrationFact]
+    public async Task it_should_refuse_to_delete_a_recorded_client_even_for_sa()
+    {
+        var exception = await RunAsAdminAsync("DELETE FROM trading.AuditLogClient");
+
+        Assert.Equal(AppendOnlyLedgerTable, exception.Number);
+    }
+
     [IntegrationFact]
     public async Task it_should_verify_against_the_latest_ledger_digest()
     {

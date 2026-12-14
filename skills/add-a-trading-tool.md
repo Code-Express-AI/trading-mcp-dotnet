@@ -70,6 +70,7 @@ The model is `all-MiniLM-L6-v2`. It turns text into 384 numbers and reads at mos
 Add a `CREATE OR ALTER PROCEDURE mcp.<Name>` to `sql/03_procedures.sql`, copying the closest one (step 1):
 
 - Start with the two lines every procedure has, which record the call with `trading.RecordProcedureCall`.
+- **Returns client data** (clients, accounts, trades, positions, KYC notes)? Then record whose, as `mcp.FindAccounts` does: `SET IMPLICIT_TRANSACTIONS OFF`, take `@AuditId OUTPUT` from `trading.RecordProcedureCall`, find the rows' IDs into a table variable, insert their clients into `trading.AuditLogClient`, then return the rows. A procedure for one account records that account's client, as `mcp.GetPositions` does.
 - **Compliance only?** Then straight after those lines, refuse any other role, as `mcp.SearchKycNotes` does: `IF CAST(SESSION_CONTEXT(N'role') AS NVARCHAR(20)) IS DISTINCT FROM N'Compliance' THROW ...`. Hiding the tool isn't enough on its own.
 - Fixed columns, and only the ones the question needs. Never `SELECT *`, dynamic SQL, or a personal column just because it's there. Masked columns (such as `Client.Email` and `Account.AccountNumber`) come back masked for `mcp_reader`: don't work around that.
 - A hard row limit (`TOP`), even if the C# tool checks it too.

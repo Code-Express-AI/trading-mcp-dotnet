@@ -29,10 +29,14 @@ GO
      So it's written first, and commits on its own.
    It writes Source 'procedure'. mcp.WriteAudit can only write Source 'server', so mcp_reader can't forge a
    procedure's row. This helper lives in the trading schema, so mcp_reader can't run it directly; the mcp
-   procedures reach it, and the table, through ownership chaining. */
+   procedures reach it, and the table, through ownership chaining.
+   @AuditId returns the new row's ID, for a procedure that returns client data to record whose (trading.AuditLogClient).
+   Such a procedure also sets IMPLICIT_TRANSACTIONS OFF itself: the SET here ends with this procedure, and its own
+   INSERT into AuditLogClient must commit on its own too. */
 CREATE OR ALTER PROCEDURE trading.RecordProcedureCall
     @ProcedureName NVARCHAR(128),
-    @Arguments     NVARCHAR(4000)
+    @Arguments     NVARCHAR(4000),
+    @AuditId       BIGINT = NULL OUTPUT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -46,6 +50,7 @@ BEGIN
             CAST(SESSION_CONTEXT(N'caller_key') AS NVARCHAR(128)),
             CAST(SESSION_CONTEXT(N'request_id') AS CHAR(32)),
             @ProcedureName, @Arguments);
+    SET @AuditId = SCOPE_IDENTITY();
 END
 GO
 
@@ -156,8 +161,10 @@ CREATE OR ALTER PROCEDURE mcp.FindAccounts
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET IMPLICIT_TRANSACTIONS OFF;   -- so the AuditLogClient rows commit on their own
     DECLARE @Arguments NVARCHAR(4000) = (SELECT @Name AS [name], @Country AS country FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
-    EXEC trading.RecordProcedureCall N'mcp.FindAccounts', @Arguments;
+    DECLARE @AuditId BIGINT;
+    EXEC trading.RecordProcedureCall N'mcp.FindAccounts', @Arguments, @AuditId OUTPUT;
     SET @Name = NULLIF(LTRIM(RTRIM(@Name)), N'');
     SET @Country = NULLIF(LTRIM(RTRIM(@Country)), N'');
     IF @Name IS NULL AND @Country IS NULL RETURN;
@@ -172,13 +179,23 @@ BEGIN
        Characters the collation ignores, such as two byte-order marks, would do the same; the server refuses them. */
     DECLARE @Pattern NVARCHAR(300) = REPLACE(REPLACE(REPLACE(@Name, '[', '[[]'), '%', '[%]'), '_', '[_]');
 
-    SELECT TOP (25)
-           a.AccountKey, a.AccountNumber, c.FullName AS ClientName, c.Country, c.RiskProfile,
-           a.AccountType, a.BaseCurrency, a.OpenedOn
+    /* Find the accounts first, so their clients are recorded before any row goes back. */
+    DECLARE @Found TABLE (AccountId INT PRIMARY KEY, ClientId INT NOT NULL);
+    INSERT @Found (AccountId, ClientId)
+    SELECT TOP (25) a.AccountId, a.ClientId
     FROM   trading.Account a
     JOIN   trading.Client  c ON c.ClientId = a.ClientId
     WHERE  (@Name IS NULL OR c.FullName LIKE '%' + @Pattern + '%')
       AND  (@Country IS NULL OR c.Country = @Country)
+    ORDER BY c.FullName, a.AccountId;
+
+    INSERT trading.AuditLogClient (AuditId, ClientId) SELECT DISTINCT @AuditId, ClientId FROM @Found;
+
+    SELECT a.AccountKey, a.AccountNumber, c.FullName AS ClientName, c.Country, c.RiskProfile,
+           a.AccountType, a.BaseCurrency, a.OpenedOn
+    FROM   @Found f
+    JOIN   trading.Account a ON a.AccountId = f.AccountId
+    JOIN   trading.Client  c ON c.ClientId = a.ClientId
     ORDER BY c.FullName, a.AccountId;
 END
 GO
@@ -192,16 +209,21 @@ CREATE OR ALTER PROCEDURE mcp.ListTrades
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET IMPLICIT_TRANSACTIONS OFF;   -- so the AuditLogClient row commits on its own
     DECLARE @Arguments NVARCHAR(4000) = (SELECT @AccountKey AS accountKey, @From AS [from], @To AS [to], @Ticker AS ticker, @Page AS page FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
-    EXEC trading.RecordProcedureCall N'mcp.ListTrades', @Arguments;
+    DECLARE @AuditId BIGINT;
+    EXEC trading.RecordProcedureCall N'mcp.ListTrades', @Arguments, @AuditId OUTPUT;
     DECLARE @PageSize INT = 50;
     IF @Page < 1    SET @Page = 1;
     IF @Page > 1000 SET @Page = 1000;
-    DECLARE @AccountId INT = (SELECT AccountId FROM trading.Account WHERE AccountKey = @AccountKey);
+    DECLARE @AccountId INT, @ClientId INT;
+    SELECT @AccountId = AccountId, @ClientId = ClientId FROM trading.Account WHERE AccountKey = @AccountKey;
     IF @AccountId IS NULL
         THROW 50002, N'Unknown accountKey. Use find_accounts to look it up.', 1;
     IF @Ticker IS NOT NULL AND NOT EXISTS (SELECT 1 FROM trading.Instrument WHERE Ticker = @Ticker)
         THROW 50001, N'Unknown ticker. Use search_instruments to find the right one.', 1;
+    /* The account's client, recorded whether or not it has rows: the caller asked about this client. */
+    INSERT trading.AuditLogClient (AuditId, ClientId) VALUES (@AuditId, @ClientId);
 
     SELECT t.TradeTimestamp, i.Ticker, RTRIM(t.Side) AS Side,
            t.Quantity, t.Price, t.Fees, t.Status
@@ -221,11 +243,16 @@ CREATE OR ALTER PROCEDURE mcp.GetPositions
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET IMPLICIT_TRANSACTIONS OFF;   -- so the AuditLogClient row commits on its own
     DECLARE @Arguments NVARCHAR(4000) = (SELECT @AccountKey AS accountKey FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
-    EXEC trading.RecordProcedureCall N'mcp.GetPositions', @Arguments;
-    DECLARE @AccountId INT = (SELECT AccountId FROM trading.Account WHERE AccountKey = @AccountKey);
+    DECLARE @AuditId BIGINT;
+    EXEC trading.RecordProcedureCall N'mcp.GetPositions', @Arguments, @AuditId OUTPUT;
+    DECLARE @AccountId INT, @ClientId INT;
+    SELECT @AccountId = AccountId, @ClientId = ClientId FROM trading.Account WHERE AccountKey = @AccountKey;
     IF @AccountId IS NULL
         THROW 50002, N'Unknown accountKey. Use find_accounts to look it up.', 1;
+    /* The account's client, recorded whether or not it has rows: the caller asked about this client. */
+    INSERT trading.AuditLogClient (AuditId, ClientId) VALUES (@AuditId, @ClientId);
     SELECT TOP (200)
            Ticker, InstrumentName, Sector, Currency,
            NetQuantity, AvgBuyPrice, PriceAsOf, LastPrice, MarketValue, UnrealisedPnL,
@@ -242,11 +269,16 @@ CREATE OR ALTER PROCEDURE mcp.GetPortfolioSummary
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET IMPLICIT_TRANSACTIONS OFF;   -- so the AuditLogClient row commits on its own
     DECLARE @Arguments NVARCHAR(4000) = (SELECT @AccountKey AS accountKey FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
-    EXEC trading.RecordProcedureCall N'mcp.GetPortfolioSummary', @Arguments;
-    DECLARE @AccountId INT = (SELECT AccountId FROM trading.Account WHERE AccountKey = @AccountKey);
+    DECLARE @AuditId BIGINT;
+    EXEC trading.RecordProcedureCall N'mcp.GetPortfolioSummary', @Arguments, @AuditId OUTPUT;
+    DECLARE @AccountId INT, @ClientId INT;
+    SELECT @AccountId = AccountId, @ClientId = ClientId FROM trading.Account WHERE AccountKey = @AccountKey;
     IF @AccountId IS NULL
         THROW 50002, N'Unknown accountKey. Use find_accounts to look it up.', 1;
+    /* The account's client, recorded whether or not it has rows: the caller asked about this client. */
+    INSERT trading.AuditLogClient (AuditId, ClientId) VALUES (@AuditId, @ClientId);
     SELECT CASE WHEN GROUPING(Sector) = 1 THEN 'TOTAL' ELSE Sector END AS Sector,
            MAX(Currency)        AS Currency,
            COUNT(*)             AS Positions,
@@ -272,8 +304,10 @@ CREATE OR ALTER PROCEDURE mcp.SearchKycNotes
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET IMPLICIT_TRANSACTIONS OFF;   -- so the AuditLogClient rows commit on their own
     DECLARE @Arguments NVARCHAR(4000) = (SELECT @ClientName AS clientName FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER);
-    EXEC trading.RecordProcedureCall N'mcp.SearchKycNotes', @Arguments;
+    DECLARE @AuditId BIGINT;
+    EXEC trading.RecordProcedureCall N'mcp.SearchKycNotes', @Arguments, @AuditId OUTPUT;
     /* The server hides this tool from traders. This refuses one that reaches the procedure some other way. */
     IF CAST(SESSION_CONTEXT(N'role') AS NVARCHAR(20)) IS DISTINCT FROM N'Compliance'
         THROW 50006, N'Only compliance can search KYC notes.', 1;
@@ -285,14 +319,24 @@ BEGIN
     /* Escape LIKE wildcards so '%' or '_' match literally instead of matching every client. */
     DECLARE @Pattern NVARCHAR(300) = REPLACE(REPLACE(REPLACE(NULLIF(LTRIM(RTRIM(@ClientName)), N''), '[', '[[]'), '%', '[%]'), '_', '[_]');
 
-    SELECT TOP (10)
-           c.FullName AS ClientName, n.NoteDate, n.Author, n.Note,
-           CAST(1 - VECTOR_DISTANCE('cosine', n.Embedding, @Vector) AS DECIMAL(4,3)) AS Similarity
+    /* Find the notes first, so their clients are recorded before any row goes back. */
+    DECLARE @Found TABLE (KycNoteId INT PRIMARY KEY, ClientId INT NOT NULL, Distance FLOAT NOT NULL);
+    INSERT @Found (KycNoteId, ClientId, Distance)
+    SELECT TOP (10) n.KycNoteId, n.ClientId, VECTOR_DISTANCE('cosine', n.Embedding, @Vector)
     FROM   trading.KycNote n
     JOIN   trading.Client  c ON c.ClientId = n.ClientId
     WHERE  n.Embedding IS NOT NULL
       AND (@Pattern IS NULL OR c.FullName LIKE '%' + @Pattern + '%')
     ORDER BY VECTOR_DISTANCE('cosine', n.Embedding, @Vector), n.KycNoteId;
+
+    INSERT trading.AuditLogClient (AuditId, ClientId) SELECT DISTINCT @AuditId, ClientId FROM @Found;
+
+    SELECT c.FullName AS ClientName, n.NoteDate, n.Author, n.Note,
+           CAST(1 - f.Distance AS DECIMAL(4,3)) AS Similarity
+    FROM   @Found f
+    JOIN   trading.KycNote n ON n.KycNoteId = f.KycNoteId
+    JOIN   trading.Client  c ON c.ClientId = f.ClientId
+    ORDER BY f.Distance, f.KycNoteId;
 END
 GO
 

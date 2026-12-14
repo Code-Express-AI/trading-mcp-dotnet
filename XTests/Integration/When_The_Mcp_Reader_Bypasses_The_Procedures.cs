@@ -30,6 +30,12 @@ public class When_The_Mcp_Reader_Bypasses_The_Procedures
         Assert.Equal(PermissionDenied, (await RunAsReaderAsync("SELECT TOP 1 * FROM trading.AuditLog")).Number);
     }
 
+    [IntegrationFact]
+    public async Task it_should_refuse_to_read_which_clients_were_returned()
+    {
+        Assert.Equal(PermissionDenied, (await RunAsReaderAsync("SELECT TOP 1 * FROM trading.AuditLogClient")).Number);
+    }
+
     // Otherwise mcp_reader could forge a procedure's audit row.
     [IntegrationFact]
     public async Task it_should_refuse_to_record_a_procedure_call_directly()
