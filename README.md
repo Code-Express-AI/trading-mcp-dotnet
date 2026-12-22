@@ -19,7 +19,7 @@ MCP (Model Context Protocol) is the open standard that lets AI assistants discov
 I'll show you how to:
 
 - **Build a real MCP server, not hello world:**
-  - Eight read-only tools that work together
+  - Ten read-only tools that work together
   - Descriptions that help the model pick the right tool
   - Errors the model can act on
   - Logging of rejected requests, so token guessing and flooding leave a trace
@@ -42,7 +42,7 @@ I'll show you how to:
 Everything except the optional Azure deployment runs on your own machine. You'll need:
 
 - [Git](https://git-scm.com/)
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (on Windows, use the default WSL 2 backend)
 - [VS Code](https://code.visualstudio.com/) with [GitHub Copilot](https://github.com/features/copilot) (the free tier is enough)
 - [Node.js](https://nodejs.org/) (optional: only needed to test the server with MCP Inspector)
@@ -124,7 +124,7 @@ The guide for [running with a local model](docs/06-local-llm.md) is already here
 
 ## Architecture
 
-Many MCP database examples give the model a tool that runs any SQL it writes. I don't: the model can only call eight fixed tools, each backed by a stored procedure. The model decides which tool to call; the host makes the call and returns the result. The security doesn't rely on the model behaving: even if it's tricked into asking for something it shouldn't, the server and the database refuse. If it makes too many calls in quick succession, a rate limit stops it.
+Many MCP database examples give the model a tool that runs any SQL it writes. I don't: the model can only call ten fixed tools, each backed by a stored procedure, apart from `get_started`, which reads nothing from the database. The model decides which tool to call; the host makes the call and returns the result. The security doesn't rely on the model behaving: even if it's tricked into asking for something it shouldn't, the server and the database refuse. If it makes too many calls in quick succession, a rate limit stops it.
 
 - **Server:** ASP.NET Core minimal API and Dapper
 - **Database:** SQL Server, accessed only through stored procedures
@@ -143,6 +143,7 @@ Many MCP database examples give the model a tool that runs any SQL it writes. I 
 | `list_trades` | What did that account trade last month? |
 | `get_positions` | What does that account hold, and is it up or down? |
 | `get_portfolio_summary` | Summarise that account's portfolio by sector. |
+| `search_kyc_notes` (compliance only) | Do any KYC notes raise concerns about Thompson's source of funds? |
 | `get_started` | I need help with this MCP server. What can it do? |
 
 You ask in plain English, and the model picks the tools, often several for one question. For example, "Do any of Thompson's accounts hold yesterday's three biggest losers?" uses `find_accounts`, `get_top_movers` and `get_positions`. Our tools only return rows of data as JSON. The model combines them into the answer, as the demo at the top of this page shows.
@@ -153,16 +154,23 @@ Each tool is a few lines. Here's `find_accounts`, from [TradingTools.cs](McpServ
 
 ```csharp
 [McpServerTool(Name = "find_accounts", ReadOnly = true)]
-[Description("Finds client accounts by (part of) the client's name. Returns at most 25. " +
-             "Account numbers are masked for privacy, so use the returned accountKey in the other tools.")]
+[Description("Finds client accounts by (part of) the client's name, by the client's country, or both. " +
+             "Returns at most 25. Account numbers are masked for privacy, so use the returned accountKey in the other tools.")]
 public Task<IReadOnlyList<Account>> FindAccounts(
-    [Description("At least 2 characters of the client's name, e.g. 'Thompson'.")] string name,
+    [Description("At least 2 characters of the client's name, e.g. 'Thompson'. Optional if country is given.")] string name = "",
+    [Description("The client's country, full English name, e.g. 'United Kingdom'. Optional if name is given.")] string country = "",
     CancellationToken ct = default) =>
-    audit.RunAsync("find_accounts", new { name }, () =>
+    audit.RunAsync("find_accounts", new { name, country }, () =>
     {
-        ToolArguments.Require(name?.Trim().Length >= 2, "name must be at least 2 characters, for example 'Thompson'.");
-        ToolArguments.Require(name!.Length <= 100, "name must be at most 100 characters.");
-        return repo.FindAccounts(ToolArguments.RequirePlainText(name, nameof(name)), ct);
+        ToolArguments.Require(!string.IsNullOrWhiteSpace(name) || !string.IsNullOrWhiteSpace(country),
+            "Give name (at least 2 characters, for example 'Thompson'), country (for example 'United Kingdom'), or both.");
+        ToolArguments.Require(string.IsNullOrWhiteSpace(name) || name.Trim().Length >= 2, "name must be at least 2 characters, for example 'Thompson'.");
+        ToolArguments.Require(name is null || name.Length <= 100, "name must be at most 100 characters.");
+        ToolArguments.Require(country is null || country.Length <= 50, "country must be at most 50 characters.");
+        return repo.FindAccounts(
+            string.IsNullOrWhiteSpace(name) ? null : ToolArguments.RequirePlainText(name, nameof(name)),
+            string.IsNullOrWhiteSpace(country) ? null : ToolArguments.RequirePlainText(country.Trim(), nameof(country)),
+            ct);
     });
 ```
 
@@ -201,7 +209,7 @@ Each layer grants only what's needed, and holds even if the one above it fails.
 |---|---|
 | Who can call | Named bearer tokens locally, [Microsoft Entra ID](docs/05-entra-id.md) in production. Only the expected host names are accepted, which blocks DNS-rebinding attacks |
 | How often | A rate limit for each caller |
-| What they can ask | Eight fixed, read-only tools, with every argument checked |
+| What they can ask | Ten fixed, read-only tools, with every argument checked |
 | What the database allows | `EXECUTE` on the stored procedures and nothing else: `DENY` on every table, fixed columns, row limits, no dynamic SQL |
 | Which rows | Row-level security: each caller sees only the clients it's mapped to, and their accounts and trades |
 | What leaks | Account numbers and emails are masked, and unexpected database errors never reach the model, only a generic message |
@@ -217,9 +225,9 @@ Before using this pattern with a real database, see [Before you go to production
 
 | Component | Version | Date checked |
 |-----------|---------|--------------|
-| .NET SDK | 10.0.x | 12-Nov-2026 |
-| ModelContextProtocol.AspNetCore | 2.4.0 | 12-Nov-2026 |
-| SQL Server container | 2022-latest | 12-Nov-2026 |
+| .NET SDK | 11.0.x | 22-Dec-2026 |
+| ModelContextProtocol.AspNetCore | 2.4.1 | 22-Dec-2026 |
+| SQL Server container | 2025-latest | 22-Dec-2026 |
 | Host / model | VS Code 1.143.1 / Copilot free tier, Auto model selection (Copilot picked gpt-6-luna) | 12-Nov-2026 |
 | Host / model | Claude Code 2.1.309 / Claude Opus 5.5 | 12-Nov-2026 |
 
@@ -227,7 +235,7 @@ The MCP SDK and its authorization support are changing quickly. If something doe
 
 ## Where to look in the code
 
-- [TradingTools.cs](McpServer/Tools/TradingTools.cs): the eight tools, their descriptions and argument checks
+- [TradingTools.cs](McpServer/Tools/TradingTools.cs): the tools that read data, their descriptions and argument checks
 - [03_procedures.sql](sql/03_procedures.sql): the stored procedures, the security boundary
 - [02_security.sql](sql/02_security.sql): the read-only database user, with `DENY` on every table, and row-level security
 - [ToolArguments.cs](McpServer/Tools/ToolArguments.cs): the argument checks, including the character allowlist
@@ -235,7 +243,7 @@ The MCP SDK and its authorization support are changing quickly. If something doe
 - [AuditService.cs](McpServer/Audit/AuditService.cs): auditing, and errors written for the model
 - [McpServerApplication.cs](McpServer/McpServerApplication.cs): the whole server, set up on one page
 - [When_The_Mcp_Reader_Bypasses_The_Procedures.cs](XTests/Integration/When_The_Mcp_Reader_Bypasses_The_Procedures.cs) and [When_The_Audit_Log_Is_Tampered_With.cs](XTests/Integration/When_The_Audit_Log_Is_Tampered_With.cs): the tests that prove the database refuses
-- [When_Mcp_Reader_Permissions_Are_Listed.cs](XTests/Integration/When_Mcp_Reader_Permissions_Are_Listed.cs): fails on any permission the scripts don't grant
+- [When_Reader_Permissions_Are_Listed.cs](XTests/Integration/When_Reader_Permissions_Are_Listed.cs): fails on any permission the scripts don't grant
 - [When_Rows_Are_Filtered_By_Caller.cs](XTests/Integration/When_Rows_Are_Filtered_By_Caller.cs): the tests that prove each caller sees only its own clients
 - [When_Procedures_Record_Their_Own_Calls.cs](XTests/Integration/When_Procedures_Record_Their_Own_Calls.cs): the tests that prove every procedure call is recorded, even one that bypasses the server
 

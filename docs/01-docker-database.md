@@ -346,7 +346,7 @@ When you've finished with the project, you'll probably want those 2 GB of disk s
 
 ```sh
 docker compose down -v
-docker image rm mcr.microsoft.com/mssql/server:2022-latest
+docker image rm mcr.microsoft.com/mssql/server:2025-latest
 ```
 
 ## Use an existing SQL Server instead

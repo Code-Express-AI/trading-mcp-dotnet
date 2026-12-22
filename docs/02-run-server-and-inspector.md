@@ -57,7 +57,7 @@ The first run asks "Ok to proceed? (y)": press Enter to download Inspector. It t
 
 Inspector's screens change between versions, so the labels may differ slightly, but the four settings are always the same.
 
-**Look at the tools.** Open the tools list. You should see all eight tools. Select one to see its description and arguments. These descriptions are exactly what a model reads when it decides which tool to call, which is why they're written as instructions for the model.
+**Look at the tools.** Open the tools list. You should see all ten tools. Select one to see its description and arguments. These descriptions are exactly what a model reads when it decides which tool to call, which is why they're written as instructions for the model.
 
 **Call some tools.** Run `get_dataset_info` with no arguments, then `get_top_movers` with `count` set to `3`, then `find_accounts` with `name` set to `Thompson`. The results come back as JSON, as a model would receive them.
 
