@@ -211,7 +211,7 @@ There's nothing for server-side request forgery (SSRF) to exploit: no tool takes
 
 Where a reporting copy of the data or a semantic layer already exists, I'd point the server at that rather than at the system the business runs on; many companies don't have one, so this example doesn't assume one. A read-only replica won't work as it stands: each stored procedure writes its own audit rows, and a replica refuses writes.
 
-Before using this pattern with a real database, see [Before you go to production](docs/04-azure-deployment.md#before-you-go-to-production).
+Before using this pattern with a real database, see [Before you go to production](docs/before-production.md).
 
 ## Tested with
 

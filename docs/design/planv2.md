@@ -23,8 +23,8 @@ What v2 changes, step by step. The code from v1 is tagged [`v1-videos-1-7`](http
 | 15 | README: why not a replica or a reporting copy? | ☑ | ☑ |
 | 16 | Azure guide: remove your own firewall rule; just-in-time admin access | ☑ | ☐ |
 | 17 | Production checklist: Resource Governor, not built | ☑ | ☑ |
-| 18 | Production checklist: one app identity, not a database user per person | ☑ | ☐ |
-| 19 | "Before you go to production" as its own document, by NIST CSF 2.0 function | ☑ | ☐ |
+| 18 | Production checklist: one app identity, not a database user per person | ☑ | ☑ |
+| 19 | "Before you go to production" as its own document, by NIST CSF 2.0 function | ☑ | ☑ |
 | 20 | Investigate the current status of CIMD, and Entra ID support for it and for DCR | ☑ | ☐ |
 
 ## Steps
@@ -183,7 +183,7 @@ Steps 6 to 11 close security gaps in v1.
        THROW 50006, N'Only compliance can search KYC notes.', 1;
    ```
 
-   Row-level security's function lets the Compliance role see every client, with no `CallerClient` rows needed; traders still go through `CallerClient`, as today. The database trusts what the server puts in the session context, for the role as for `caller_key`: someone who had the `mcp_reader` password and connected directly could set either. That's the known gap, won't fix, and the video says so. (Under review: see "From a DBA review" below.)
+   Row-level security's function lets the Compliance role see every client, with no `CallerClient` rows needed; traders still go through `CallerClient`, as today. The database trusts what the server puts in the session context, for the role as for `caller_key`: someone who had the `mcp_reader` password and connected directly could set either. That's the known gap, accepted by design: the server is a trusted subsystem, one app identity for everyone, which keeps connection pooling and makes provisioning an Entra and `CallerClient` change, not a database one. On Azure the managed identity (step 9) removes the password, so only the app can connect. The video says so. (Decided 14 Dec, step 18.)
 
    **Exactly one role per caller.** A caller with no role, or with both, gets a 403 with a clear message (for example "Your account has more than one role (Trader, Compliance). Ask your administrator to assign one."), and the attempt is logged. Holding both would mean no information barrier, so it's a setup mistake, and it's how privilege creep shows up: someone keeps an old role when they get a new one.
 

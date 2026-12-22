@@ -302,7 +302,7 @@ Guide 4 added a `ClientIp-…` firewall rule so your machine could run `sqlcmd`.
 3. Check that the database now refuses your machine: run the `sqlcmd` command from section 10 again. It should fail with error 40615, "Client with IP address … is not allowed". A firewall change can take up to five minutes to apply, so if it still connects, wait and try again.
 4. Check that the app still works: ask Copilot the question from section 9 again. The web app connects from its own addresses (guide 4, section 4), so it still gets in.
 
-To run `sqlcmd` again later, for example to give another person access, add a rule for that session only and delete it afterwards. Open the SQL server, then **Security** → **Networking**, click **+ Add your client IPv4 address**, then **Save**. When you're done, delete it as in step 2. In production, admin access works the same way, with approval and a time limit: see "Give admins just-in-time access" in [Before you go to production](04-azure-deployment.md#before-you-go-to-production).
+To run `sqlcmd` again later, for example to give another person access, add a rule for that session only and delete it afterwards. Open the SQL server, then **Security** → **Networking**, click **+ Add your client IPv4 address**, then **Save**. When you're done, delete it as in step 2. In production, admin access works the same way, with approval and a time limit: see "Give admins just-in-time access" in [Before you go to production](before-production.md#govern).
 
 ## Optional: test from the command line
 
@@ -428,6 +428,7 @@ VS Code remembers which MCP servers may use your Microsoft account. If the **All
 - Entra gives you Conditional Access, MFA, token lifetime policy, sign-in logs and instant revocation. Pair the server's audit table with Entra's sign-in logs for end-to-end traceability.
 - Keep scopes narrow. If you later add write tools, give them a separate scope (for example `mcp.write`) and a separate policy, so read-only callers can never reach them.
 - Keep **Assignment required** on (section 5), and review the assigned users regularly.
+- For the rest, see [Before you go to production](before-production.md).
 
 ## Clean up
 
