@@ -50,15 +50,16 @@ internal static class McpServerApplication
         }
 
         CallerRateLimiter.AddServices(builder.Services);
-        // AddAuthorizationFilters applies [Authorize(Roles = ...)] on a tool: a caller without the role doesn't see the
-        // tool in tools/list, and calling it anyway is refused.
+        // AddAuthorizationFilters applies [Authorize(Roles = ...)] on a tool or prompt: a caller without the role doesn't
+        // see it in tools/list or prompts/list, and calling it anyway is refused.
         builder.Services.AddAuthorization();
         // CallCorrelationFilter records which host sent each tool call, and the model's ID for it (Audit/CallCorrelation.cs).
         builder.Services.AddMcpServer()
             .WithHttpTransport(http => http.Stateless = true)
             .AddAuthorizationFilters()
             .WithRequestFilters(filters => filters.AddCallToolFilter(CallCorrelationFilter.Create))
-            .WithToolsFromAssembly();
+            .WithToolsFromAssembly()
+            .WithPromptsFromAssembly();
 
         var application = builder.Build();
         application.Logger.LogInformation("Authentication mode: {Mode}", useEntra ? "Entra" : "StaticTokens");

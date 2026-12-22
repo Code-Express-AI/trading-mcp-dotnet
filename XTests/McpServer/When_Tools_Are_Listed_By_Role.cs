@@ -86,4 +86,44 @@ public class When_Tools_Are_Listed_By_Role : IAsyncLifetime
         Assert.Contains("Access forbidden: This tool requires authorization.", body);
         Assert.DoesNotContain("\"result\"", body);
     }
+
+    [Fact]
+    public async Task it_should_list_the_kyc_prompt_for_compliance_only()
+    {
+        var trader = await SendAsync(TraderToken, "prompts/list", "{}");
+        var compliance = await SendAsync(ComplianceToken, "prompts/list", "{}");
+
+        Assert.Contains("\"client_review\"", trader.Body);
+        Assert.Contains("\"market_overview\"", trader.Body);
+        Assert.DoesNotContain("kyc_review", trader.Body);
+        Assert.Contains("\"kyc_review\"", compliance.Body);
+    }
+
+    [Fact]
+    public async Task it_should_refuse_a_trader_who_asks_for_the_kyc_prompt_anyway()
+    {
+        var (_, body) = await SendAsync(TraderToken, "prompts/get", """{"name":"kyc_review","arguments":{"clientName":"Thompson"}}""",
+            toolName: "kyc_review");
+
+        Assert.Contains("Access forbidden: This prompt requires authorization.", body);
+        Assert.DoesNotContain("\"result\"", body);
+    }
+
+    [Fact]
+    public async Task it_should_give_compliance_the_kyc_recipe()
+    {
+        var (_, body) = await SendAsync(ComplianceToken, "prompts/get", """{"name":"kyc_review","arguments":{"clientName":"Thompson"}}""",
+            toolName: "kyc_review");
+
+        Assert.Contains("search_kyc_notes", body);
+    }
+
+    [Fact]
+    public async Task it_should_list_get_started_with_a_description_that_answers_a_request_for_help()
+    {
+        var (_, body) = await SendAsync(TraderToken, "tools/list", "{}");
+
+        Assert.Contains("\"get_started\"", body);
+        Assert.Contains("Call this when the user asks for help with this server", body);
+    }
 }

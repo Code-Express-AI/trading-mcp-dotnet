@@ -143,8 +143,11 @@ Many MCP database examples give the model a tool that runs any SQL it writes. I 
 | `list_trades` | What did that account trade last month? |
 | `get_positions` | What does that account hold, and is it up or down? |
 | `get_portfolio_summary` | Summarise that account's portfolio by sector. |
+| `get_started` | I need help with this MCP server. What can it do? |
 
 You ask in plain English, and the model picks the tools, often several for one question. For example, "Do any of Thompson's accounts hold yesterday's three biggest losers?" uses `find_accounts`, `get_top_movers` and `get_positions`. Our tools only return rows of data as JSON. The model combines them into the answer, as the demo at the top of this page shows.
+
+Tool descriptions help the model; prompts help you. The server also offers three MCP prompts, ready-made recipes that tell the model which tools to call, in which order, and when to stop and ask: `client_review`, `market_overview` and `kyc_review` (compliance only). Type `/` in the chat and pick one, for example `/mcp.trading.client_review` in VS Code or `/mcp__trading__client_review` in Claude Code. Or ask for help, and the model calls `get_started` to list them. They're in [TradingPrompts.cs](McpServer/Prompts/TradingPrompts.cs).
 
 Each tool is a few lines. Here's `find_accounts`, from [TradingTools.cs](McpServer/Tools/TradingTools.cs):
 
