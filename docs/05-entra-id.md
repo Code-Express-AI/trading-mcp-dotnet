@@ -283,6 +283,27 @@ sqlcmd -S tcp:<sql-server>.database.windows.net,1433 -d TradingDemo -U tradingad
 
 The rows come in pairs, one written by the server and one by the stored procedure. `Caller` shows your account and object ID (`you@example.com [oid:…]`), `CallerKey` your object ID, and `DatabaseUser` is `mcp_reader`. A lone `procedure` row with no caller is the server's startup check, logged each time the app restarts.
 
+## 11. Remove your own firewall rule
+
+Guide 4 added a `ClientIp-…` firewall rule so your machine could run `sqlcmd`. While that rule exists, anything on your machine with the SQL admin password or your Entra sign-in can query the database directly, without going through the MCP server: a script, or an AI agent such as Claude Code running in your terminal. Only once the rule is gone does the firewall limit database access to the web app. We're done with `sqlcmd`, so let's delete it.
+
+1. Find the rule's name:
+
+   ```sh
+   az sql server firewall-rule list --resource-group <resource-group> --server <sql-server> --query "[?starts_with(name, 'ClientIp')].name" -o tsv
+   ```
+
+2. Delete it, replacing `<rule-name>`. If there's more than one, for example after a new IP address, delete each:
+
+   ```sh
+   az sql server firewall-rule delete --resource-group <resource-group> --server <sql-server> --name <rule-name>
+   ```
+
+3. Check that the database now refuses your machine: run the `sqlcmd` command from section 10 again. It should fail with error 40615, "Client with IP address … is not allowed". A firewall change can take up to five minutes to apply, so if it still connects, wait and try again.
+4. Check that the app still works: ask Copilot the question from section 9 again. The web app connects from its own addresses (guide 4, section 4), so it still gets in.
+
+To run `sqlcmd` again later, for example to give another person access, add a rule for that session only and delete it afterwards. Open the SQL server, then **Security** → **Networking**, click **+ Add your client IPv4 address**, then **Save**. When you're done, delete it as in step 2. In production, admin access works the same way, with approval and a time limit: see "Give admins just-in-time access" in [Before you go to production](04-azure-deployment.md#before-you-go-to-production).
+
 ## Optional: test from the command line
 
 To call the server with a token from the command line, for example with MCP Inspector, add the Azure CLI as a client too. Remove it again afterwards: while it's listed, every assigned user can get a token from the command line without a consent prompt.
@@ -416,7 +437,7 @@ VS Code remembers which MCP servers may use your Microsoft account. If the **All
 
 ## Give another person access
 
-Each person needs three things: an account in your tenant, an assignment to the app, and their own rows in `trading.CallerClient`. Without the rows they can sign in, but they see no clients. Say a new colleague, `newuser@mycompany.com`, needs access. If they aren't under **Users** in the portal, create them with **+ New user** → **Create new user**, with a sign-in name on a domain your tenant owns (`mycompany.com` if you've added it, otherwise `<tenant>.onmicrosoft.com`). Someone from another organisation is invited as a guest instead, which this guide doesn't cover. Then assign them as in section 5: **Enterprise applications** → **Trading MCP Server** → **Users and groups** → **+ Add user/group**, one person at a time on the free tier. Get their object ID, and give it their clients as in section 7. This example gives them only the Thompsons, so you can see row-level security at work:
+Each person needs three things: an account in your tenant, an assignment to the app, and their own rows in `trading.CallerClient`. Without the rows they can sign in, but they see no clients. Say a new colleague, `newuser@mycompany.com`, needs access. If they aren't under **Users** in the portal, create them with **+ New user** → **Create new user**, with a sign-in name on a domain your tenant owns (`mycompany.com` if you've added it, otherwise `<tenant>.onmicrosoft.com`). Someone from another organisation is invited as a guest instead, which this guide doesn't cover. Then assign them as in section 5: **Enterprise applications** → **Trading MCP Server** → **Users and groups** → **+ Add user/group**, one person at a time on the free tier. Get their object ID, and give it their clients as in section 7. If you removed your firewall rule (section 11), add it back for this and delete it again afterwards. This example gives them only the Thompsons, so you can see row-level security at work:
 
 ```sh
 az ad user show --id newuser@mycompany.com --query id -o tsv
