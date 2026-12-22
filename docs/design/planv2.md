@@ -313,6 +313,17 @@ Monitoring of the database and App Service stays out of scope. The repository's 
 
 Nothing to build: this repo uses pre-registered Entra clients, which is neither CIMD nor DCR, and the spec still allows that. The findings feed the video plan and step 12: guide 5 ("Other interactive MCP clients may not") says clients "normally" register through DCR, which is out of date. Reword it, and say whether Entra supports CIMD only once Microsoft's docs confirm it either way.
 
+**Findings, 22 Dec (Microsoft Learn: `entra/agent-id/client-id-metadata-documents`, updated 8 Dec, and `entra/agent-id/secure-mcp-server-with-entra-id`, updated 17 Dec).** Liam: "we need to do this", so step 20 now includes building it, if the test below works; if not, guide 5 says how far we got.
+
+- **Entra supports CIMD, in public preview** ("isn't recommended for production workloads"). Supported clients: Claude Code, Claude, Codex, and custom clients. Not VS Code or GitHub Copilot ("Microsoft first-party clients do not use CIMD"), nor ChatGPT. So VS Code keeps the pre-registered route; CIMD adds Claude Code.
+- **The endpoint is live:** `https://login.microsoftonline.com/<tenant>/oauth21/2026-08`. Its `/.well-known/openid-configuration` has `"client_id_metadata_document_supported": true` (checked 22 Dec with `organizations`); `/.well-known/oauth-authorization-server` returns 404, but MCP clients try both. Its `issuer` is `…/oauth21/2026-08`, while Microsoft's page says tokens carry `…/v2.0`: check a real token.
+- **Server changes (small):** protected resource metadata `authorization_servers` → the `oauth21/2026-08` endpoint; `scopes_supported` → `<App ID URI>/mcp.read`. Token validation as today: v2.0 tokens, audience the API's client ID, `scp` short name. Make it optional config, so the default (and VS Code) is unchanged: VS Code's Microsoft sign-in may not accept the new endpoint, unverified.
+- **App registration:** App ID URI = the server's URL (`https://<app-host>/mcp`), as it must match the client's `resource`. Risk, from memory: Entra may accept `https://` App ID URIs only on a domain verified in the tenant, and `azurewebsites.net` isn't.
+- **Admin:** add Claude Code's CIMD URL (`https://claude.ai/oauth/claude-code-client-metadata`) under Entra ID → Agents → Agent identities, then grant `mcp.read` for all users. Default user consent only allows `openid` and `User.Read`. No tenant allow-list of CIMD URLs.
+- **Not on the pages:** which claim names a CIMD client in the token (`azp`), and the Graph call that grants a custom scope (`grant-agent-access-microsoft-365`, not read).
+- **Test 1 (Liam, in his tenant, no Azure credit needed):** new app registration `CIMD test`, set App ID URI to `https://trading-cimd-test.azurewebsites.net/mcp`; if refused, try `https://<tenant>.onmicrosoft.com/mcp`. Accepted → build the optional setting, then a local sign-in test with Claude Code. Only the tenant domain → needs a custom domain; probably where the guide stops. Both refused → document that.
+- Liam got CIMD working on AWS Cognito (insurance video 8, public Mon 28 Dec): if Entra works too, the re-record can show both clouds.
+
 **Optional, may never be done:**
 
 - Microsoft Foundry as a client: an agent that calls the MCP server with its own identity. Only if it runs on a free tier.
