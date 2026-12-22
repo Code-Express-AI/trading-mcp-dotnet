@@ -15,6 +15,28 @@ public sealed class TextEmbedder(string modelDirectory) : ITextEmbedder, IDispos
     public const int Dimensions = 384;
     private const int MaxTokens = 256;
 
+    private static readonly string ModelFolder = Path.Combine(".cache", "all-MiniLM-L6-v2");
+
+    // The data generator downloads the model into .cache at the repository root, but `dotnet run --project McpServer`
+    // starts the server in McpServer/. So look upwards from where the server starts: the first folder that has the
+    // model, or else the one with the .env file (the repository root, where the model will go once it's downloaded).
+    public static string FindModelDirectory(string startDirectory)
+    {
+        var folders = Ancestors(startDirectory).ToList();
+        var root = folders.FirstOrDefault(folder => Directory.Exists(Path.Combine(folder, ModelFolder)))
+                   ?? folders.FirstOrDefault(folder => File.Exists(Path.Combine(folder, ".env")))
+                   ?? startDirectory;
+        return Path.Combine(root, ModelFolder);
+    }
+
+    private static IEnumerable<string> Ancestors(string startDirectory)
+    {
+        for (var folder = new DirectoryInfo(startDirectory); folder is not null; folder = folder.Parent)
+        {
+            yield return folder.FullName;
+        }
+    }
+
     private readonly Lock _lock = new();
     private (BertTokenizer Tokenizer, InferenceSession Session)? _model;
 

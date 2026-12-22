@@ -37,9 +37,9 @@ internal static class McpServerApplication
         });
         builder.Services.AddSingleton<IAuditService, AuditService>();
         // The embedding model the data generator downloads. Loaded on the first KYC search, not at startup, so the
-        // server runs without it. Relative to the folder the server is started from: the repository root.
+        // server runs without it. Found in .cache at the repository root, whichever folder the server starts in.
         builder.Services.AddSingleton<ITextEmbedder>(new TextEmbedder(
-            configuration["Embeddings:ModelDirectory"] ?? Path.Combine(Directory.GetCurrentDirectory(), ".cache", "all-MiniLM-L6-v2")));
+            configuration["Embeddings:ModelDirectory"] ?? TextEmbedder.FindModelDirectory(Directory.GetCurrentDirectory())));
         if (useEntra)
         {
             builder.Services.AddEntraAuth(configuration);
