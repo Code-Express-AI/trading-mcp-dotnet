@@ -6,7 +6,7 @@ namespace TradingDataGenerator.Generation;
 // role, so it needs no rows here. The clients are split into quarters: one each for the copilot, claude and inspector
 // tokens, and one that all three share. Every example client (SeedData) is in the shared quarter, so the docs' example
 // names work with any token, except the clients in Antarctica: they're behind the information barrier, and no trader
-// sees them. An Entra user or app is added by its object ID; see docs/04-azure-deployment.md.
+// sees them. An Entra user or app is added by its object ID.
 internal static class CallerClientGenerator
 {
     private static readonly string[] TraderTokens = ["copilot", "claude", "inspector"];

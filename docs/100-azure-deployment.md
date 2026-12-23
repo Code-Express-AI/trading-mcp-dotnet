@@ -477,7 +477,7 @@ App Service encrypts app settings at rest, but anyone with enough access to the 
 
 ## 7. Switch to Entra ID sign-in
 
-Follow [guide 5](05-entra-id.md). It registers the server with Entra, switches the web app to Entra mode, and ends with VS Code signing you in and Copilot answering from the Azure database.
+Follow [guide 5](110-entra-id.md). It registers the server with Entra, switches the web app to Entra mode, and ends with VS Code signing you in and Copilot answering from the Azure database.
 
 ## The first call after a quiet spell
 
@@ -501,7 +501,7 @@ When you've finished with the demo:
    ```
 
    Also run `az group list -o table` and look for empty groups named `DefaultResourceGroup-…`: see [Azure troubleshooting](azure-troubleshooting.md#empty-defaultresourcegroup-groups-appear).
-2. Delete the app registration, as described at the end of the [Entra guide](05-entra-id.md#clean-up).
+2. Delete the app registration, as described at the end of the [Entra guide](110-entra-id.md#clean-up).
 3. Delete the `publish` folder and `publish.zip`, and sign out of the Azure CLI with `az logout`.
 
 ## Before you go to production

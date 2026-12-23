@@ -53,7 +53,7 @@ public class When_Mcp_Server_Is_Started
 
         Assert.Equal(1, exitCode);
         Assert.Equal(
-            "ConnectionStrings:Trading isn't set. See docs/02-run-server-and-inspector.md for the user-secrets commands.",
+            "ConnectionStrings:Trading isn't set. From the repository root, run: dotnet user-secrets set \"ConnectionStrings:Trading\" \"<connection string>\" --project McpServer",
             standardError);
     }
 }

@@ -97,7 +97,7 @@ internal static class IntegrationDatabase
     {
         if (EnvValues.Value is null)
         {
-            return "No .env file, so there's no local SQL Server to test against. See docs/01-docker-database.md.";
+            return "No .env file, so there's no local SQL Server to test against. Copy .env.example to .env and start it with: docker compose up -d --wait";
         }
 
         try

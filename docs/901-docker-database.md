@@ -155,7 +155,7 @@ ALTER TABLE trading.Account
 
 **No internal IDs leave the database.** Every table has a fast integer primary key for joins, and a random GUID key next to it (`AccountKey`, `ClientKey` and so on). The procedures only return the GUID, and only when another tool needs it: `find_accounts` returns an `AccountKey` because `get_positions` takes one. Sequential numbers would tell anyone with a stolen token how many accounts we have, and let them walk through every one from 1 upwards. A random key gives nothing away. The integration tests fail if a procedure ever returns a column ending in `Id`.
 
-**A tamper-evident audit log.** The MCP server records every tool call in `trading.AuditLog`. It's an append-only ledger table: rows can be added but never changed or deleted, not even by `sa`. SQL Server also keeps a hash chain through every row, and checking it against a saved digest shows whether anything was changed behind its back, such as the data files. What it can't stop is `sa` dropping the whole database and rebuilding it with a doctored history. Only a digest stored somewhere `sa` can't reach detects that, so in Azure we turn on automatic digest storage ([guide 4](04-azure-deployment.md#optional-auditing-and-ledger-digests)).
+**A tamper-evident audit log.** The MCP server records every tool call in `trading.AuditLog`. It's an append-only ledger table: rows can be added but never changed or deleted, not even by `sa`. SQL Server also keeps a hash chain through every row, and checking it against a saved digest shows whether anything was changed behind its back, such as the data files. What it can't stop is `sa` dropping the whole database and rebuilding it with a doctored history. Only a digest stored somewhere `sa` can't reach detects that, so in Azure we turn on automatic digest storage ([guide 4](100-azure-deployment.md#optional-auditing-and-ledger-digests)).
 
 **The database writes to the audit log too.** If only the server wrote audit rows, someone with the `mcp_reader` password and their own code could skip them. So each read procedure also writes its own row to `trading.AuditLog` before it returns any data, with `Source` set to `procedure`. It records the database user, the caller the server set and the arguments. The procedures refuse to run inside a transaction, because a `ROLLBACK` after the rows came back would remove the row. The server's rows, with `Source` set to `server`, still hold what a procedure's row can't: how many rows came back, how long the call took, whether it succeeded, and calls the server refused before they reached the database. `mcp_reader` can add the server's rows but never a procedure's, so a procedure's row can't be faked.
 
@@ -311,7 +311,7 @@ Repeat with a name from list 3, then list 4, then list 5. Each time, try all thr
 - **Search for the full name, as it's listed.** Part of a name can match someone in another list. Two clients with the same surname can be in different lists, and then a search for just the surname finds one of them with each token.
 - **"Nothing" is an empty result, not an error.** To a caller, a client it can't see doesn't exist.
 - **Double any apostrophe in SQL.** For a name such as O'Connell, type `N'O''Connell'`. In MCP Inspector or a chat, type it as normal.
-- **Only `mcp_reader` can be told who's calling like this.** The MCP server sets the caller from the token, read-only, so a model can't change it. To try the same thing through the server with real tokens, see [Try row-level security](02-run-server-and-inspector.md#try-row-level-security) in guide 2.
+- **Only `mcp_reader` can be told who's calling like this.** The MCP server sets the caller from the token, read-only, so a model can't change it. To try the same thing through the server with real tokens, see [Try row-level security](902-run-server-and-inspector.md#try-row-level-security) in guide 2.
 
 ## Troubleshooting
 
@@ -361,6 +361,6 @@ You can use an existing SQL Server 2022 (or later) or Azure SQL Database instead
    ```
    To keep the password out of your shell history, put the connection string in the `TRADING_DB_CONNECTION` environment variable instead and leave it off the command.
 
-Add `TrustServerCertificate=True` only for a local server with a self-signed certificate; never use it for Azure SQL. For Azure firewall and deployment steps, see [Deploy to Azure](04-azure-deployment.md).
+Add `TrustServerCertificate=True` only for a local server with a self-signed certificate; never use it for Azure SQL. For Azure firewall and deployment steps, see [Deploy to Azure](100-azure-deployment.md).
 
-Next: [Run the MCP server and test it with MCP Inspector](02-run-server-and-inspector.md).
+Next: [Run the MCP server and test it with MCP Inspector](902-run-server-and-inspector.md).

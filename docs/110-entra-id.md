@@ -1,6 +1,6 @@
 # 5. Optional: Entra ID authentication for the MCP server
 
-This guide follows on from [guide 4](04-azure-deployment.md): the server runs on Azure App Service and the data is in Azure SQL. Here we replace the shared token with sign-in through **Microsoft Entra ID**, and finish with VS Code signing you in with your Microsoft account and Copilot answering from the Azure database. The portal changes from time to time, so if a label has moved, look for the nearest match.
+This guide follows on from [guide 4](100-azure-deployment.md): the server runs on Azure App Service and the data is in Azure SQL. Here we replace the shared token with sign-in through **Microsoft Entra ID**, and finish with VS Code signing you in with your Microsoft account and Copilot answering from the Azure database. The portal changes from time to time, so if a label has moved, look for the nearest match.
 
 No Entra experience needed. A **tenant** is your organisation's directory of users and apps. Every Azure account comes with a tenant, so you already have one. You need to be an admin in the tenant. If you created your Azure account yourself, you are. With a work account, your company may not let you register apps or grant consent: use your own personal Azure account, or ask your Entra admin.
 
@@ -181,7 +181,7 @@ So `trading.CallerClient` is what links the person who signed in to the clients 
    az ad signed-in-user show --query id -o tsv
    ```
 
-2. Connect as the SQL admin and give that object ID every client. Set `SQLCMDPASSWORD` first if this terminal doesn't have it ([guide 4](04-azure-deployment.md#2-create-the-tables-and-load-the-data), section 2, step 1). Replace `<object-id>` and `<sql-server>`:
+2. Connect as the SQL admin and give that object ID every client. Set `SQLCMDPASSWORD` first if this terminal doesn't have it ([guide 4](100-azure-deployment.md#2-create-the-tables-and-load-the-data), section 2, step 1). Replace `<object-id>` and `<sql-server>`:
 
    ```sh
    sqlcmd -S tcp:<sql-server>.database.windows.net,1433 -d TradingDemo -U tradingadmin -Q "INSERT INTO trading.CallerClient (CallerKey, ClientId) SELECT N'<object-id>', ClientId FROM trading.Client; SELECT COUNT(*) AS rows_added FROM trading.CallerClient WHERE CallerKey = N'<object-id>';"
@@ -209,7 +209,7 @@ Entra sign-in still ends in a bearer token, sent in the same `Authorization: Bea
    az webapp config appsettings list --resource-group <resource-group> --name <web-app> --query "[].name" -o tsv
    ```
 
-   You should see `ConnectionStrings__Trading`, `AllowedHosts`, `Auth__Mode`, `Entra__TenantId` and `Entra__ClientId`. If `Mcp__Tokens__local` is still there, delete it as in [guide 4](04-azure-deployment.md#6-configure-the-web-app-and-test-it), step 7: Entra mode ignores it, and it's one less secret.
+   You should see `ConnectionStrings__Trading`, `AllowedHosts`, `Auth__Mode`, `Entra__TenantId` and `Entra__ClientId`. If `Mcp__Tokens__local` is still there, delete it as in [guide 4](100-azure-deployment.md#6-configure-the-web-app-and-test-it), step 7: Entra mode ignores it, and it's one less secret.
 
 3. Check that the server now asks for a token. The app restarts after a settings change, so the first request can take a minute.
 
@@ -434,7 +434,7 @@ VS Code remembers which MCP servers may use your Microsoft account. If the **All
 
 1. In VS Code, delete the `trading-azure` entry from `mcp-config.json`. To sign VS Code out, click the **Accounts** icon (bottom left), choose your account and **Sign out**.
 2. Delete the app registration: **App registrations** → **All applications** → **Trading MCP Server** → **Delete**. If it still appears under **Enterprise applications**, delete it there too.
-3. The `CallerClient` rows go when you delete the database, as in [guide 4](04-azure-deployment.md#clean-up).
+3. The `CallerClient` rows go when you delete the database, as in [guide 4](100-azure-deployment.md#clean-up).
 
 ## Give another person access
 
@@ -483,7 +483,7 @@ App Service also has a built-in **Authentication** setting, often called Easy Au
 
     Add only the clients you use. Each one you add can get a token for the server for any assigned user, without a consent prompt. Before adding an ID, check which app it is with `az ad sp show --id <client-id> --query displayName -o tsv`.
 
-[^switch-back]: **Switching back to the static token.** Set `Auth__Mode=StaticTokens` and add a `local` token again (make one as in [guide 4](04-azure-deployment.md#6-configure-the-web-app-and-test-it), step 2), in one command: `az webapp config appsettings set --resource-group <resource-group> --name <web-app> --output none --settings "Auth__Mode=StaticTokens" "Mcp__Tokens__local=<token>"`. The server won't start in static mode without a token, and its log says so. The Entra settings can stay: static mode ignores them, so switching back to Entra later only needs `Auth__Mode=Entra`. Then delete the token again, as in guide 4, section 6, step 7.
+[^switch-back]: **Switching back to the static token.** Set `Auth__Mode=StaticTokens` and add a `local` token again (make one as in [guide 4](100-azure-deployment.md#6-configure-the-web-app-and-test-it), step 2), in one command: `az webapp config appsettings set --resource-group <resource-group> --name <web-app> --output none --settings "Auth__Mode=StaticTokens" "Mcp__Tokens__local=<token>"`. The server won't start in static mode without a token, and its log says so. The Entra settings can stay: static mode ignores them, so switching back to Entra later only needs `Auth__Mode=Entra`. Then delete the token again, as in guide 4, section 6, step 7.
 
 [^scope-check]: **Where the server checks the scope.** In [`EntraAuthExtensions.cs`](../McpServer/Auth/EntraAuthExtensions.cs), in two stages. First the JWT bearer handler checks the token's signature, issuer, audience and expiry. A token that fails any of them gets 401. Then the `McpRead` authorization policy calls `HasScopeOrRole`. It splits the `scp` claim on spaces, because Entra puts all of a user's scopes in one string, and looks for `mcp.read`. For service clients it looks for `Mcp.Read.All` in the `roles` claim instead. Both comparisons ignore case. A valid token with neither gets 403. `McpServerApplication.cs` applies the policy to the `/mcp` endpoint with `RequireAuthorization`. The names come from the `Entra:RequiredScope` and `Entra:RequiredRole` settings, which default to `mcp.read` and `Mcp.Read.All`.
 

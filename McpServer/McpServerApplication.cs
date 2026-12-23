@@ -10,7 +10,7 @@ namespace TradingMcp;
 
 internal static class McpServerApplication
 {
-    private const string UserSecretsHint = "See docs/02-run-server-and-inspector.md for the user-secrets commands.";
+    private const string UserSecretsHint = "From the repository root, run: dotnet user-secrets set \"ConnectionStrings:Trading\" \"<connection string>\" --project McpServer";
     internal const int MaxRequestBodyBytes = 64 * 1024;
     private const string OtlpEndpointSetting = "OTEL_EXPORTER_OTLP_ENDPOINT";
 

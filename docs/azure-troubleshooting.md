@@ -1,6 +1,6 @@
 # Azure troubleshooting
 
-Problems we hit while following [guide 4](04-azure-deployment.md), and how to get past them. Most come from a brand-new Azure account: free-trial subscriptions start with almost no quota, and the portal's error messages don't say so plainly. If your subscription is a few months old and pay-as-you-go, you'll probably never see most of these. The portal and its error messages change from time to time, so if yours look different, look for the nearest match.
+Problems we hit while following [guide 4](100-azure-deployment.md), and how to get past them. Most come from a brand-new Azure account: free-trial subscriptions start with almost no quota, and the portal's error messages don't say so plainly. If your subscription is a few months old and pay-as-you-go, you'll probably never see most of these. The portal and its error messages change from time to time, so if yours look different, look for the nearest match.
 
 **Watch the pricing plan.** When you change almost anything on the web app's **Basics** tab, such as the region or the App Service plan, the portal quietly switches **Pricing plan** from **Free F1** to a paid plan. Each time you go back to Basics, check that it still says **Free F1 (1 GB memory)**. Before you click **Create**, check that the **Review + create** tab says **Free sku** and **Estimated price - Free**. If it shows a price, go back and pick Free F1 again.
 
@@ -73,7 +73,7 @@ You add a rule under the SQL server's **Security** → **Networking** → **Fire
 
 ![Failed to update server firewall rules, http error 400](images/azure/fix-09-firewall-rule-error.png)
 
-We hit this with a rule named `app-swedencentral-range`. The same rule named `app-swedencentral-rng` saved. If a rule won't save, try a shorter name without words like `range`, and always reload the page to check your rules are still there. The CLI commands in [guide 4](04-azure-deployment.md#4-let-the-web-app-reach-the-database) avoid the problem.
+We hit this with a rule named `app-swedencentral-range`. The same rule named `app-swedencentral-rng` saved. If a rule won't save, try a shorter name without words like `range`, and always reload the page to check your rules are still there. The CLI commands in [guide 4](100-azure-deployment.md#4-let-the-web-app-reach-the-database) avoid the problem.
 
 ## sqlcmd fails with error 40613: "Database is not currently available"
 
@@ -123,7 +123,7 @@ The usual cause is a server that stops at startup. If a setting is empty or wron
 
 So fix the settings before the quota resets:
 
-1. Check the lengths of `MCP_READER_PASSWORD` and `MCP_TOKEN` in your terminal, as in [guide 4, section 6, step 2](04-azure-deployment.md#6-configure-the-web-app-and-test-it). Set any that are empty.
+1. Check the lengths of `MCP_READER_PASSWORD` and `MCP_TOKEN` in your terminal, as in [guide 4, section 6, step 2](100-azure-deployment.md#6-configure-the-web-app-and-test-it). Set any that are empty.
 2. Run steps 3 and 5 of that section again.
 3. After the reset, watch the log while the app starts. The server's startup error names anything still wrong:
 

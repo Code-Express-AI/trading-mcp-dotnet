@@ -28,7 +28,7 @@ public class When_Mcp_Server_Application_Is_Built
             McpServerApplication.Build([$"--ConnectionStrings:Trading={connectionString}", Token, Role]));
 
         Assert.Equal(
-            "ConnectionStrings:Trading isn't set. See docs/02-run-server-and-inspector.md for the user-secrets commands.",
+            "ConnectionStrings:Trading isn't set. From the repository root, run: dotnet user-secrets set \"ConnectionStrings:Trading\" \"<connection string>\" --project McpServer",
             exception.Message);
     }
 
