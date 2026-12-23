@@ -72,7 +72,7 @@ public class When_Tools_Are_Listed_By_Role : IAsyncLifetime
         var trader = await SendAsync(TraderToken, "tools/list", "{}");
         var compliance = await SendAsync(ComplianceToken, "tools/list", "{}");
 
-        Assert.Contains("\"find_accounts\"", trader.Body);
+        Assert.Contains("\"find_clients\"", trader.Body);
         Assert.DoesNotContain("search_kyc_notes", trader.Body);
         Assert.Contains("\"search_kyc_notes\"", compliance.Body);
     }

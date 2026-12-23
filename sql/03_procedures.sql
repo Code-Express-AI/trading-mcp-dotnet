@@ -153,9 +153,14 @@ BEGIN
 END
 GO
 
-/* AccountNumber comes back MASKED (Dynamic Data Masking), so the agent works with AccountKey instead.
-   Search by part of the client's name, by their exact country, or both. */
-CREATE OR ALTER PROCEDURE mcp.FindAccounts
+/* Replaced by mcp.FindClients and mcp.GetAccounts. Dropping it removes its grant too, so on a database made
+   before the change the old procedure can't still be run. */
+DROP PROCEDURE IF EXISTS mcp.FindAccounts;
+GO
+
+/* Search by part of the client's name, by their exact country, or both. Returns each client's ClientKey, which
+   get_accounts takes: names are for finding, keys are for acting, because two clients can share a name. */
+CREATE OR ALTER PROCEDURE mcp.FindClients
     @Name    NVARCHAR(100) = NULL,
     @Country NVARCHAR(50)  = NULL
 AS
@@ -164,7 +169,7 @@ BEGIN
     SET IMPLICIT_TRANSACTIONS OFF;   -- so the AuditLogClient rows commit on their own
     DECLARE @Arguments NVARCHAR(4000) = (SELECT @Name AS [name], @Country AS country FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
     DECLARE @AuditId BIGINT;
-    EXEC trading.RecordProcedureCall N'mcp.FindAccounts', @Arguments, @AuditId OUTPUT;
+    EXEC trading.RecordProcedureCall N'mcp.FindClients', @Arguments, @AuditId OUTPUT;
     SET @Name = NULLIF(LTRIM(RTRIM(@Name)), N'');
     SET @Country = NULLIF(LTRIM(RTRIM(@Country)), N'');
     IF @Name IS NULL AND @Country IS NULL RETURN;
@@ -179,24 +184,51 @@ BEGIN
        Characters the collation ignores, such as two byte-order marks, would do the same; the server refuses them. */
     DECLARE @Pattern NVARCHAR(300) = REPLACE(REPLACE(REPLACE(@Name, '[', '[[]'), '%', '[%]'), '_', '[_]');
 
-    /* Find the accounts first, so their clients are recorded before any row goes back. */
-    DECLARE @Found TABLE (AccountId INT PRIMARY KEY, ClientId INT NOT NULL);
-    INSERT @Found (AccountId, ClientId)
-    SELECT TOP (25) a.AccountId, a.ClientId
-    FROM   trading.Account a
-    JOIN   trading.Client  c ON c.ClientId = a.ClientId
+    /* Find the clients first, so they're recorded before any row goes back. */
+    DECLARE @Found TABLE (ClientId INT PRIMARY KEY);
+    INSERT @Found (ClientId)
+    SELECT TOP (25) c.ClientId
+    FROM   trading.Client c
     WHERE  (@Name IS NULL OR c.FullName LIKE '%' + @Pattern + '%')
       AND  (@Country IS NULL OR c.Country = @Country)
-    ORDER BY c.FullName, a.AccountId;
+    ORDER BY c.FullName, c.ClientId;
 
-    INSERT trading.AuditLogClient (AuditId, ClientId) SELECT DISTINCT @AuditId, ClientId FROM @Found;
+    INSERT trading.AuditLogClient (AuditId, ClientId) SELECT @AuditId, ClientId FROM @Found;
 
-    SELECT a.AccountKey, a.AccountNumber, c.FullName AS ClientName, c.Country, c.RiskProfile,
-           a.AccountType, a.BaseCurrency, a.OpenedOn
+    SELECT c.ClientKey, c.FullName AS ClientName, c.Country, c.RiskProfile,
+           (SELECT COUNT(*) FROM trading.Account a WHERE a.ClientId = c.ClientId) AS Accounts
     FROM   @Found f
-    JOIN   trading.Account a ON a.AccountId = f.AccountId
+    JOIN   trading.Client c ON c.ClientId = f.ClientId
+    ORDER BY c.FullName, c.ClientId;
+END
+GO
+
+/* One client's accounts. AccountNumber comes back MASKED (Dynamic Data Masking), so the agent works with
+   AccountKey instead. */
+CREATE OR ALTER PROCEDURE mcp.GetAccounts
+    @ClientKey UNIQUEIDENTIFIER
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET IMPLICIT_TRANSACTIONS OFF;   -- so the AuditLogClient row commits on its own
+    DECLARE @Arguments NVARCHAR(4000) = (SELECT @ClientKey AS clientKey FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
+    DECLARE @AuditId BIGINT;
+    EXEC trading.RecordProcedureCall N'mcp.GetAccounts', @Arguments, @AuditId OUTPUT;
+
+    /* Row-level security hides other traders' clients, so a hidden client gets the same message as a missing one. */
+    DECLARE @ClientId INT;
+    SELECT @ClientId = ClientId FROM trading.Client WHERE ClientKey = @ClientKey;
+    IF @ClientId IS NULL
+        THROW 50007, N'Unknown clientKey. Use find_clients to look it up.', 1;
+
+    /* The client, recorded whether or not they have accounts: the caller asked about this client. */
+    INSERT trading.AuditLogClient (AuditId, ClientId) VALUES (@AuditId, @ClientId);
+
+    SELECT TOP (25) a.AccountKey, a.AccountNumber, c.FullName AS ClientName, a.AccountType, a.BaseCurrency, a.OpenedOn
+    FROM   trading.Account a
     JOIN   trading.Client  c ON c.ClientId = a.ClientId
-    ORDER BY c.FullName, a.AccountId;
+    WHERE  a.ClientId = @ClientId
+    ORDER BY a.AccountId;
 END
 GO
 
@@ -219,7 +251,7 @@ BEGIN
     DECLARE @AccountId INT, @ClientId INT;
     SELECT @AccountId = AccountId, @ClientId = ClientId FROM trading.Account WHERE AccountKey = @AccountKey;
     IF @AccountId IS NULL
-        THROW 50002, N'Unknown accountKey. Use find_accounts to look it up.', 1;
+        THROW 50002, N'Unknown accountKey. Use get_accounts to look it up.', 1;
     IF @Ticker IS NOT NULL AND NOT EXISTS (SELECT 1 FROM trading.Instrument WHERE Ticker = @Ticker)
         THROW 50001, N'Unknown ticker. Use search_instruments to find the right one.', 1;
     /* The account's client, recorded whether or not it has rows: the caller asked about this client. */
@@ -250,7 +282,7 @@ BEGIN
     DECLARE @AccountId INT, @ClientId INT;
     SELECT @AccountId = AccountId, @ClientId = ClientId FROM trading.Account WHERE AccountKey = @AccountKey;
     IF @AccountId IS NULL
-        THROW 50002, N'Unknown accountKey. Use find_accounts to look it up.', 1;
+        THROW 50002, N'Unknown accountKey. Use get_accounts to look it up.', 1;
     /* The account's client, recorded whether or not it has rows: the caller asked about this client. */
     INSERT trading.AuditLogClient (AuditId, ClientId) VALUES (@AuditId, @ClientId);
     SELECT TOP (200)
@@ -276,7 +308,7 @@ BEGIN
     DECLARE @AccountId INT, @ClientId INT;
     SELECT @AccountId = AccountId, @ClientId = ClientId FROM trading.Account WHERE AccountKey = @AccountKey;
     IF @AccountId IS NULL
-        THROW 50002, N'Unknown accountKey. Use find_accounts to look it up.', 1;
+        THROW 50002, N'Unknown accountKey. Use get_accounts to look it up.', 1;
     /* The account's client, recorded whether or not it has rows: the caller asked about this client. */
     INSERT trading.AuditLogClient (AuditId, ClientId) VALUES (@AuditId, @ClientId);
     SELECT CASE WHEN GROUPING(Sector) = 1 THEN 'TOTAL' ELSE Sector END AS Sector,
@@ -369,7 +401,8 @@ GRANT EXECUTE ON mcp.GetDatasetInfo      TO mcp_reader;
 GRANT EXECUTE ON mcp.SearchInstruments   TO mcp_reader;
 GRANT EXECUTE ON mcp.GetPriceHistory     TO mcp_reader;
 GRANT EXECUTE ON mcp.GetTopMovers        TO mcp_reader;
-GRANT EXECUTE ON mcp.FindAccounts        TO mcp_reader;
+GRANT EXECUTE ON mcp.FindClients         TO mcp_reader;
+GRANT EXECUTE ON mcp.GetAccounts         TO mcp_reader;
 GRANT EXECUTE ON mcp.ListTrades          TO mcp_reader;
 GRANT EXECUTE ON mcp.GetPositions        TO mcp_reader;
 GRANT EXECUTE ON mcp.GetPortfolioSummary TO mcp_reader;

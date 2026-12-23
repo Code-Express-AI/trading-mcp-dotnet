@@ -44,15 +44,16 @@ public sealed class TradingPrompts
         return $"""
             Review the accounts of the client named "{name}". Use the trading tools in this order:
 
-            1. Call find_accounts with name "{name}". If nothing comes back, say so and stop. If more than one client
+            1. Call find_clients with name "{name}". If nothing comes back, say so and stop. If more than one client
                matches, list them and ask me which one I mean before going on.
-            2. For each of that client's accounts (at most three; if there are more, ask me which), call
+            2. Call get_accounts with that client's clientKey.
+            3. For each of the client's accounts (at most three; if there are more, ask me which), call
                get_portfolio_summary, then get_positions.
-            3. Call list_trades for each of those accounts, first page only, to see recent activity.
-            4. Summarise in a short table per account: total market value and unrealised P&L, the largest sectors,
+            4. Call list_trades for each of those accounts, first page only, to see recent activity.
+            5. Summarise in a short table per account: total market value and unrealised P&L, the largest sectors,
                the three biggest positions, and anything notable in the recent trades.
 
-            Account numbers come back masked: refer to accounts by type and currency, as find_accounts returns them.
+            Account numbers come back masked: refer to accounts by type and currency, as get_accounts returns them.
             """;
     }
 
@@ -80,7 +81,7 @@ public sealed class TradingPrompts
         return $"""
             Review the KYC file of the client named "{name}". Use the trading tools in this order:
 
-            1. Call find_accounts with name "{name}". If nothing comes back, say so and stop. If more than one client
+            1. Call find_clients with name "{name}". If nothing comes back, say so and stop. If more than one client
                matches, list them and ask me which one I mean before going on.
             2. Call search_kyc_notes with clientName "{name}" three times, with these questions:
                "identity checks and documents", "source of funds and wealth", "concerns or unusual requests".
@@ -90,7 +91,7 @@ public sealed class TradingPrompts
             """;
     }
 
-    // The same checks find_accounts makes, so a recipe never sends the model off with a name the tool would refuse.
+    // The same checks find_clients makes, so a recipe never sends the model off with a name the tool would refuse.
     private static string RequireClientName(string? clientName)
     {
         ToolArguments.Require(clientName?.Trim().Length >= 2, "clientName must be at least 2 characters, for example 'Thompson'.");

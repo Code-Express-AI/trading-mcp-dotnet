@@ -100,8 +100,11 @@ public sealed class TradingRepository(Func<SqlConnection> connect, Func<ClaimsPr
     public Task<IReadOnlyList<Mover>> GetTopMovers(DateOnly? date, int count, CancellationToken ct) =>
         QueryAsync<Mover>("mcp.GetTopMovers", new { Date = ToDate(date), Count = count }, ct);
 
-    public Task<IReadOnlyList<Account>> FindAccounts(string? name, string? country, CancellationToken ct) =>
-        QueryAsync<Account>("mcp.FindAccounts", new { Name = name, Country = country }, ct);
+    public Task<IReadOnlyList<Client>> FindClients(string? name, string? country, CancellationToken ct) =>
+        QueryAsync<Client>("mcp.FindClients", new { Name = name, Country = country }, ct);
+
+    public Task<IReadOnlyList<Account>> GetAccounts(Guid clientKey, CancellationToken ct) =>
+        QueryAsync<Account>("mcp.GetAccounts", new { ClientKey = clientKey }, ct);
 
     public Task<IReadOnlyList<Trade>> ListTrades(
         Guid accountKey, DateOnly? from, DateOnly? to, string? ticker, int page, CancellationToken ct) =>

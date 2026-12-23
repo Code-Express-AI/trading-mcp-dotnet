@@ -67,30 +67,41 @@ public sealed class TradingTools(ITradingRepository repo, IAuditService audit, I
             return repo.GetTopMovers(tradingDay, count, ct);
         });
 
-    [McpServerTool(Name = "find_accounts", ReadOnly = true)]
-    [Description("Finds client accounts by (part of) the client's name, by the client's country, or both. " +
-                 "Returns at most 25. Account numbers are masked for privacy, so use the returned accountKey in the other tools.")]
-    public Task<IReadOnlyList<Account>> FindAccounts(
+    [McpServerTool(Name = "find_clients", ReadOnly = true)]
+    [Description("Finds clients by (part of) their name, by their country, or both. Returns at most 25, each with a clientKey " +
+                 "for get_accounts. Two clients can share a name: if more than one matches, ask the user which one they mean.")]
+    public Task<IReadOnlyList<Client>> FindClients(
         [Description("At least 2 characters of the client's name, e.g. 'Thompson'. Optional if country is given.")] string name = "",
         [Description("The client's country, full English name, e.g. 'United Kingdom'. Optional if name is given.")] string country = "",
         CancellationToken ct = default) =>
-        audit.RunAsync("find_accounts", new { name, country }, () =>
+        audit.RunAsync("find_clients", new { name, country }, () =>
         {
             ToolArguments.Require(!string.IsNullOrWhiteSpace(name) || !string.IsNullOrWhiteSpace(country),
                 "Give name (at least 2 characters, for example 'Thompson'), country (for example 'United Kingdom'), or both.");
             ToolArguments.Require(string.IsNullOrWhiteSpace(name) || name.Trim().Length >= 2, "name must be at least 2 characters, for example 'Thompson'.");
             ToolArguments.Require(name is null || name.Length <= 100, "name must be at most 100 characters.");
             ToolArguments.Require(country is null || country.Length <= 50, "country must be at most 50 characters.");
-            return repo.FindAccounts(
+            return repo.FindClients(
                 string.IsNullOrWhiteSpace(name) ? null : ToolArguments.RequirePlainText(name, nameof(name)),
                 string.IsNullOrWhiteSpace(country) ? null : ToolArguments.RequirePlainText(country.Trim(), nameof(country)),
                 ct);
         });
 
+    [McpServerTool(Name = "get_accounts", ReadOnly = true)]
+    [Description("One client's accounts. Account numbers are masked for privacy, so use the returned accountKey in the other tools.")]
+    public Task<IReadOnlyList<Account>> GetAccounts(
+        [Description("The clientKey returned by find_clients.")] string clientKey,
+        CancellationToken ct = default) =>
+        audit.RunAsync("get_accounts", new { clientKey }, () =>
+        {
+            var key = ToolArguments.ParseClientKey(clientKey);
+            return repo.GetAccounts(key, ct);
+        });
+
     [McpServerTool(Name = "list_trades", ReadOnly = true)]
     [Description("An account's trades, newest first, 50 per page. Optionally filter by date range or ticker.")]
     public Task<IReadOnlyList<Trade>> ListTrades(
-        [Description("The accountKey returned by find_accounts.")] string accountKey,
+        [Description("The accountKey returned by get_accounts.")] string accountKey,
         [Description("Start date, yyyy-MM-dd. Optional.")] string from = "",
         [Description("End date, yyyy-MM-dd (inclusive). Optional.")] string to = "",
         [Description("Only trades in this exact ticker. Optional.")] string ticker = "",
@@ -110,7 +121,7 @@ public sealed class TradingTools(ITradingRepository repo, IAuditService audit, I
     [Description("Current holdings for an account, valued at the latest close: quantity, average buy price, " +
                  "market value and unrealised profit/loss (amount and %), largest first.")]
     public Task<IReadOnlyList<Position>> GetPositions(
-        [Description("The accountKey returned by find_accounts.")] string accountKey,
+        [Description("The accountKey returned by get_accounts.")] string accountKey,
         CancellationToken ct = default) =>
         audit.RunAsync("get_positions", new { accountKey }, () =>
         {
@@ -121,7 +132,7 @@ public sealed class TradingTools(ITradingRepository repo, IAuditService audit, I
     [McpServerTool(Name = "get_portfolio_summary", ReadOnly = true)]
     [Description("An account's market value and unrealised P&L grouped by sector, with a TOTAL row.")]
     public Task<IReadOnlyList<SectorSummary>> GetPortfolioSummary(
-        [Description("The accountKey returned by find_accounts.")] string accountKey,
+        [Description("The accountKey returned by get_accounts.")] string accountKey,
         CancellationToken ct = default) =>
         audit.RunAsync("get_portfolio_summary", new { accountKey }, () =>
         {

@@ -20,17 +20,17 @@ public class When_Procedures_Record_Their_Own_Calls
     [IntegrationFact]
     public async Task it_should_record_who_called_which_procedure_with_which_arguments()
     {
-        await IntegrationDatabase.RepositoryFor("copilot").FindAccounts(_marker, null, default);
+        await IntegrationDatabase.RepositoryFor("copilot").FindClients(_marker, null, default);
 
         Assert.Equal(1, await CountCallsAsync(
-            "ToolName = N'mcp.FindAccounts' AND DatabaseUser = N'mcp_reader' AND Caller = N'copilot' AND CallerKey = N'copilot' AND Success IS NULL"));
+            "ToolName = N'mcp.FindClients' AND DatabaseUser = N'mcp_reader' AND Caller = N'copilot' AND CallerKey = N'copilot' AND Success IS NULL"));
     }
 
     // Someone with the mcp_reader password and their own code still leaves a row, with the database user it saw.
     [IntegrationFact]
     public async Task it_should_record_a_call_that_bypasses_the_server()
     {
-        await RunAsReaderAsync($"EXEC mcp.FindAccounts @Name = N'{_marker}';");
+        await RunAsReaderAsync($"EXEC mcp.FindClients @Name = N'{_marker}';");
 
         Assert.Equal(1, await CountCallsAsync("DatabaseUser = N'mcp_reader' AND Caller IS NULL AND CallerKey IS NULL"));
     }
@@ -40,7 +40,7 @@ public class When_Procedures_Record_Their_Own_Calls
     public async Task it_should_refuse_to_run_inside_a_transaction()
     {
         var exception = await Assert.ThrowsAsync<SqlException>(() =>
-            RunAsReaderAsync($"BEGIN TRAN; EXEC mcp.FindAccounts @Name = N'{_marker}'; ROLLBACK;"));
+            RunAsReaderAsync($"BEGIN TRAN; EXEC mcp.FindClients @Name = N'{_marker}'; ROLLBACK;"));
 
         Assert.Equal(RefusedInsideATransaction, exception.Number);
         Assert.Equal(0, await CountCallsAsync());
@@ -51,7 +51,7 @@ public class When_Procedures_Record_Their_Own_Calls
     [IntegrationFact]
     public async Task it_should_keep_the_record_when_an_implicit_transaction_is_rolled_back()
     {
-        await RunAsReaderAsync($"SET IMPLICIT_TRANSACTIONS ON; EXEC mcp.FindAccounts @Name = N'{_marker}'; IF @@TRANCOUNT > 0 ROLLBACK;");
+        await RunAsReaderAsync($"SET IMPLICIT_TRANSACTIONS ON; EXEC mcp.FindClients @Name = N'{_marker}'; IF @@TRANCOUNT > 0 ROLLBACK;");
 
         Assert.Equal(1, await CountCallsAsync());
     }

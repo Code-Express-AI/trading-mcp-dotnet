@@ -31,11 +31,18 @@ internal static class ToolArguments
     private static bool IsPlainTextCharacter(char c) =>
         (char.IsLetter(c) && c <= 'ſ') || char.IsAsciiDigit(c) || c is ' ' or '\'' or '-' or '.';
 
-    // A string, not a Guid parameter, for the same reason as the dates below: a malformed key gets our message.
+    // Strings, not Guid parameters, for the same reason as the dates below: a malformed key gets our message.
+    public static Guid ParseClientKey(string? clientKey)
+    {
+        Require(Guid.TryParse(clientKey?.Trim(), out var key),
+            "clientKey must be the clientKey returned by find_clients, for example 8a1d5e3f-2c7b-4f90-a6e4-5b3c9d2e1f08.");
+        return key;
+    }
+
     public static Guid ParseAccountKey(string? accountKey)
     {
         Require(Guid.TryParse(accountKey?.Trim(), out var key),
-            "accountKey must be the accountKey returned by find_accounts, for example 3f2b8c1e-7d4a-4e9b-9c61-2a5d8e0f4b17.");
+            "accountKey must be the accountKey returned by get_accounts, for example 3f2b8c1e-7d4a-4e9b-9c61-2a5d8e0f4b17.");
         return key;
     }
 

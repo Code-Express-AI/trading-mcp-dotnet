@@ -34,7 +34,8 @@ public class When_Trading_Repository_Is_Queried
         Assert.NotEmpty(await _repository.SearchInstruments(ticker[..3], default));
         Assert.NotEmpty(await _repository.GetPriceHistory(ticker, null, null, default));
         Assert.NotEmpty(await _repository.GetTopMovers(null, 5, default));
-        Assert.Contains(await _repository.FindAccounts(clientName, null, default), account => account.AccountKey == accountKey);
+        var client = Assert.Single(await _repository.FindClients(clientName, null, default), c => c.ClientName == clientName);
+        Assert.Contains(await _repository.GetAccounts(client.ClientKey, default), account => account.AccountKey == accountKey);
         Assert.NotEmpty(await _repository.ListTrades(accountKey, null, null, null, 1, default));
         Assert.NotEmpty(await _repository.GetPositions(accountKey, default));
         Assert.Contains(await _repository.GetPortfolioSummary(accountKey, default), summary => summary.Sector == "TOTAL");
@@ -60,17 +61,17 @@ public class When_Trading_Repository_Is_Queried
     [IntegrationFact]
     public async Task it_should_find_the_planted_clients_by_country()
     {
-        var accounts = await _repository.FindAccounts(null, "Antarctica", default);
+        var clients = await _repository.FindClients(null, "Antarctica", default);
 
         Assert.Equal(
             ["Desmond Quayle", "Ingrid Halvorsen", "Margot Ellery", "Nils Penguin"],
-            accounts.Select(account => account.ClientName).Distinct().Order());
+            clients.Select(client => client.ClientName).Order());
     }
 
     [IntegrationFact]
     public async Task it_should_refuse_a_country_with_no_clients()
     {
-        var exception = await Assert.ThrowsAsync<ToolArgumentException>(() => _repository.FindAccounts(null, "Atlantis", default));
+        var exception = await Assert.ThrowsAsync<ToolArgumentException>(() => _repository.FindClients(null, "Atlantis", default));
 
         Assert.Equal("No clients in that country. Use the country's full English name, for example 'United Kingdom'.", exception.Message);
     }
@@ -80,16 +81,18 @@ public class When_Trading_Repository_Is_Queried
     {
         var clientName = await ClientNameAsync(await AnAccountWithPositionsAsync());
 
-        var accounts = await _repository.FindAccounts(clientName, null, default);
+        var client = Assert.Single(await _repository.FindClients(clientName, null, default), c => c.ClientName == clientName);
+        var accounts = await _repository.GetAccounts(client.ClientKey, default);
 
+        Assert.NotEmpty(accounts);
         Assert.All(accounts, account => Assert.Contains("XXXXX", account.AccountNumber));
     }
 
     [IntegrationFact]
     public async Task it_should_treat_like_wildcards_in_search_text_as_literal_characters()
     {
-        Assert.Empty(await _repository.FindAccounts("%%", null, default));
-        Assert.Empty(await _repository.FindAccounts("__", null, default));
+        Assert.Empty(await _repository.FindClients("%%", null, default));
+        Assert.Empty(await _repository.FindClients("__", null, default));
         Assert.Empty(await _repository.SearchInstruments("%", default));
         Assert.Empty(await _repository.SearchInstruments("_", default));
     }
@@ -115,7 +118,15 @@ public class When_Trading_Repository_Is_Queried
     {
         var exception = await Assert.ThrowsAsync<ToolArgumentException>(() => _repository.GetPositions(Guid.NewGuid(), default));
 
-        Assert.Equal("Unknown accountKey. Use find_accounts to look it up.", exception.Message);
+        Assert.Equal("Unknown accountKey. Use get_accounts to look it up.", exception.Message);
+    }
+
+    [IntegrationFact]
+    public async Task it_should_report_an_unknown_client_as_an_argument_problem_for_the_model()
+    {
+        var exception = await Assert.ThrowsAsync<ToolArgumentException>(() => _repository.GetAccounts(Guid.NewGuid(), default));
+
+        Assert.Equal("Unknown clientKey. Use find_clients to look it up.", exception.Message);
     }
 
     // Internal integer keys never leave the database; procedures return a GUID <Name>Key instead.

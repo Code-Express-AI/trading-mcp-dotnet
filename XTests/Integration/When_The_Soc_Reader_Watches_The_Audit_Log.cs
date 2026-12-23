@@ -22,7 +22,7 @@ public class When_The_Soc_Reader_Watches_The_Audit_Log
     [IntegrationFact]
     public async Task it_should_count_the_clients_each_caller_read()
     {
-        var accounts = await IntegrationDatabase.RepositoryFor(_caller, role: "Compliance").FindAccounts("Thompson", null, default);
+        var clients = await IntegrationDatabase.RepositoryFor(_caller, role: "Compliance").FindClients("Thompson", null, default);
 
         await using var connection = new SqlConnection(SocReader);
         await connection.OpenAsync();
@@ -32,7 +32,7 @@ public class When_The_Soc_Reader_Watches_The_Audit_Log
             """, connection);
         command.Parameters.AddWithValue("@CallerKey", _caller);
 
-        Assert.Equal(accounts.Select(a => a.ClientName).Distinct().Count(), (int)(await command.ExecuteScalarAsync())!);
+        Assert.Equal(clients.Count, (int)(await command.ExecuteScalarAsync())!);
     }
 
     [IntegrationFact]

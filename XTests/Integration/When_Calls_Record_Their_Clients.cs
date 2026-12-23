@@ -26,20 +26,32 @@ public class When_Calls_Record_Their_Clients
         """);
 
     [IntegrationFact]
-    public async Task it_should_record_each_client_whose_accounts_were_found()
+    public async Task it_should_record_each_client_found()
     {
-        var accounts = await IntegrationDatabase.RepositoryFor(_caller, role: "Compliance").FindAccounts("Thompson", null, default);
+        var clients = await IntegrationDatabase.RepositoryFor(_caller, role: "Compliance").FindClients("Thompson", null, default);
 
-        var returned = string.Join('|', accounts.Select(a => a.ClientName).Distinct().Order(StringComparer.Ordinal));
-        Assert.NotEmpty(accounts);
-        Assert.Equal(returned, await RecordedClientNamesAsync("mcp.FindAccounts"));
+        var returned = string.Join('|', clients.Select(c => c.ClientName).Order(StringComparer.Ordinal));
+        Assert.NotEmpty(clients);
+        Assert.Equal(returned, await RecordedClientNamesAsync("mcp.FindClients"));
+    }
+
+    [IntegrationFact]
+    public async Task it_should_record_the_client_whose_accounts_were_asked_about()
+    {
+        var repository = IntegrationDatabase.RepositoryFor(_caller, role: "Compliance");
+        var client = (await repository.FindClients("Giovanny Thompson", null, default))[0];
+
+        await repository.GetAccounts(client.ClientKey, default);
+
+        Assert.Equal(client.ClientName, await RecordedClientNamesAsync("mcp.GetAccounts"));
     }
 
     [IntegrationFact]
     public async Task it_should_record_the_client_whose_account_was_asked_about()
     {
         var repository = IntegrationDatabase.RepositoryFor(_caller, role: "Compliance");
-        var account = (await repository.FindAccounts("Giovanny Thompson", null, default))[0];
+        var client = (await repository.FindClients("Giovanny Thompson", null, default))[0];
+        var account = (await repository.GetAccounts(client.ClientKey, default))[0];
 
         await repository.GetPositions(account.AccountKey, default);
 
@@ -64,10 +76,10 @@ public class When_Calls_Record_Their_Clients
             EXEC sys.sp_set_session_context @key = N'caller_key', @value = N'{_caller}';
             EXEC sys.sp_set_session_context @key = N'role', @value = N'Compliance';
             SET IMPLICIT_TRANSACTIONS ON;
-            EXEC mcp.FindAccounts @Name = N'Thompson';
+            EXEC mcp.FindClients @Name = N'Thompson';
             IF @@TRANCOUNT > 0 ROLLBACK;
             """, IntegrationDatabase.ReaderConnectionString);
 
-        Assert.True(await CountRecordedClientsAsync("mcp.FindAccounts") >= 2);
+        Assert.True(await CountRecordedClientsAsync("mcp.FindClients") >= 2);
     }
 }

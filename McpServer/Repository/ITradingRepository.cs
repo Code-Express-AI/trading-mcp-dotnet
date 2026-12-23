@@ -8,7 +8,8 @@ public interface ITradingRepository
     Task<IReadOnlyList<Instrument>> SearchInstruments(string text, CancellationToken ct);
     Task<IReadOnlyList<Price>> GetPriceHistory(string ticker, DateOnly? from, DateOnly? to, CancellationToken ct);
     Task<IReadOnlyList<Mover>> GetTopMovers(DateOnly? date, int count, CancellationToken ct);
-    Task<IReadOnlyList<Account>> FindAccounts(string? name, string? country, CancellationToken ct);
+    Task<IReadOnlyList<Client>> FindClients(string? name, string? country, CancellationToken ct);
+    Task<IReadOnlyList<Account>> GetAccounts(Guid clientKey, CancellationToken ct);
     Task<IReadOnlyList<Trade>> ListTrades(
         Guid accountKey, DateOnly? from, DateOnly? to, string? ticker, int page, CancellationToken ct);
     Task<IReadOnlyList<Position>> GetPositions(Guid accountKey, CancellationToken ct);

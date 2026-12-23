@@ -16,6 +16,7 @@ public class When_Trading_Tools_Are_Called
     private const string AccountKey = "3f2b8c1e-7d4a-4e9b-9c61-2a5d8e0f4b17";
     private static readonly Guid Key = Guid.Parse(AccountKey);
     private const string NameMessage = "name may only contain letters, digits, spaces, apostrophes ('), hyphens and full stops.";
+    private const string ClientKeyMessage = "clientKey must be the clientKey returned by find_clients, for example 8a1d5e3f-2c7b-4f90-a6e4-5b3c9d2e1f08.";
     private const string TickerMessage = "ticker may only contain letters and digits, for example 'BRIP'. Use search_instruments to find one.";
 
     public When_Trading_Tools_Are_Called()
@@ -41,28 +42,30 @@ public class When_Trading_Tools_Are_Called
         { "search_kyc_notes", tools => tools.SearchKycNotes("source of funds", "a"), "clientName must be at least 2 characters, for example 'Thompson', or left out." },
         { "search_kyc_notes", tools => tools.SearchKycNotes("source of funds", new string('x', 101)), "clientName must be at most 100 characters." },
         { "search_kyc_notes", tools => tools.SearchKycNotes("source of funds", "%%"), "clientName may only contain letters, digits, spaces, apostrophes ('), hyphens and full stops." },
-        { "find_accounts", tools => tools.FindAccounts("a"), "name must be at least 2 characters, for example 'Thompson'." },
-        { "find_accounts", tools => tools.FindAccounts(" a "), "name must be at least 2 characters, for example 'Thompson'." },
-        { "find_accounts", tools => tools.FindAccounts(null!), "Give name (at least 2 characters, for example 'Thompson'), country (for example 'United Kingdom'), or both." },
-        { "find_accounts", tools => tools.FindAccounts(" ", " "), "Give name (at least 2 characters, for example 'Thompson'), country (for example 'United Kingdom'), or both." },
-        { "find_accounts", tools => tools.FindAccounts("a", "Antarctica"), "name must be at least 2 characters, for example 'Thompson'." },
-        { "find_accounts", tools => tools.FindAccounts(country: new string('x', 51)), "country must be at most 50 characters." },
-        { "find_accounts", tools => tools.FindAccounts(country: "%"), "country may only contain letters, digits, spaces, apostrophes ('), hyphens and full stops." },
-        { "find_accounts", tools => tools.FindAccounts(new string('x', 101)), "name must be at most 100 characters." },
+        { "find_clients", tools => tools.FindClients("a"), "name must be at least 2 characters, for example 'Thompson'." },
+        { "find_clients", tools => tools.FindClients(" a "), "name must be at least 2 characters, for example 'Thompson'." },
+        { "find_clients", tools => tools.FindClients(null!), "Give name (at least 2 characters, for example 'Thompson'), country (for example 'United Kingdom'), or both." },
+        { "find_clients", tools => tools.FindClients(" ", " "), "Give name (at least 2 characters, for example 'Thompson'), country (for example 'United Kingdom'), or both." },
+        { "find_clients", tools => tools.FindClients("a", "Antarctica"), "name must be at least 2 characters, for example 'Thompson'." },
+        { "find_clients", tools => tools.FindClients(country: new string('x', 51)), "country must be at most 50 characters." },
+        { "find_clients", tools => tools.FindClients(country: "%"), "country may only contain letters, digits, spaces, apostrophes ('), hyphens and full stops." },
+        { "find_clients", tools => tools.FindClients(new string('x', 101)), "name must be at most 100 characters." },
         // Characters the SQL collation ignores: two of them would otherwise match every client.
-        { "find_accounts", tools => tools.FindAccounts("﻿﻿"), NameMessage },
-        { "find_accounts", tools => tools.FindAccounts("‍‍"), NameMessage },
-        { "find_accounts", tools => tools.FindAccounts("⁠⁠"), NameMessage },
-        { "find_accounts", tools => tools.FindAccounts("͏͏"), NameMessage },
-        { "find_accounts", tools => tools.FindAccounts("\0\0"), NameMessage },
-        { "find_accounts", tools => tools.FindAccounts("șș"), NameMessage },
-        { "find_accounts", tools => tools.FindAccounts("\uD800\uD800"), NameMessage },
-        { "find_accounts", tools => tools.FindAccounts("%%"), NameMessage },
+        { "find_clients", tools => tools.FindClients("﻿﻿"), NameMessage },
+        { "find_clients", tools => tools.FindClients("‍‍"), NameMessage },
+        { "find_clients", tools => tools.FindClients("⁠⁠"), NameMessage },
+        { "find_clients", tools => tools.FindClients("͏͏"), NameMessage },
+        { "find_clients", tools => tools.FindClients("\0\0"), NameMessage },
+        { "find_clients", tools => tools.FindClients("șș"), NameMessage },
+        { "find_clients", tools => tools.FindClients("\uD800\uD800"), NameMessage },
+        { "find_clients", tools => tools.FindClients("%%"), NameMessage },
+        { "get_accounts", tools => tools.GetAccounts("45"), ClientKeyMessage },
+        { "get_accounts", tools => tools.GetAccounts(null!), ClientKeyMessage },
         { "search_instruments", tools => tools.SearchInstruments("﻿﻿"), "text may only contain letters, digits, spaces, apostrophes ('), hyphens and full stops." },
         { "get_price_history", tools => tools.GetPriceHistory("BRIP﻿"), TickerMessage },
         { "list_trades", tools => tools.ListTrades(AccountKey, ticker: "BRIP﻿"), TickerMessage },
-        { "list_trades", tools => tools.ListTrades("45"), "accountKey must be the accountKey returned by find_accounts, for example 3f2b8c1e-7d4a-4e9b-9c61-2a5d8e0f4b17." },
-        { "list_trades", tools => tools.ListTrades(""), "accountKey must be the accountKey returned by find_accounts, for example 3f2b8c1e-7d4a-4e9b-9c61-2a5d8e0f4b17." },
+        { "list_trades", tools => tools.ListTrades("45"), "accountKey must be the accountKey returned by get_accounts, for example 3f2b8c1e-7d4a-4e9b-9c61-2a5d8e0f4b17." },
+        { "list_trades", tools => tools.ListTrades(""), "accountKey must be the accountKey returned by get_accounts, for example 3f2b8c1e-7d4a-4e9b-9c61-2a5d8e0f4b17." },
         { "list_trades", tools => tools.ListTrades(AccountKey, "2026-06-01", "2026-01-01"), "from must be on or before to." },
         { "list_trades", tools => tools.ListTrades(AccountKey, to: "2101-01-01"), "Dates must be between 1900-01-01 and 2100-12-31. Leave the date out for no limit, or call get_dataset_info for the dates available." },
         { "list_trades", tools => tools.ListTrades(AccountKey, from: "last month"), "from must be a date in yyyy-MM-dd format, for example 2026-06-30." },
@@ -70,8 +73,8 @@ public class When_Trading_Tools_Are_Called
         { "list_trades", tools => tools.ListTrades(AccountKey, page: 0), "page must be between 1 and 1000." },
         { "list_trades", tools => tools.ListTrades(AccountKey, page: 1001), "page must be between 1 and 1000." },
         { "list_trades", tools => tools.ListTrades(AccountKey, ticker: "MARPXXXXXXX"), "ticker must be at most 10 characters. Use search_instruments to find one." },
-        { "get_positions", tools => tools.GetPositions(null!), "accountKey must be the accountKey returned by find_accounts, for example 3f2b8c1e-7d4a-4e9b-9c61-2a5d8e0f4b17." },
-        { "get_portfolio_summary", tools => tools.GetPortfolioSummary("not-a-key"), "accountKey must be the accountKey returned by find_accounts, for example 3f2b8c1e-7d4a-4e9b-9c61-2a5d8e0f4b17." }
+        { "get_positions", tools => tools.GetPositions(null!), "accountKey must be the accountKey returned by get_accounts, for example 3f2b8c1e-7d4a-4e9b-9c61-2a5d8e0f4b17." },
+        { "get_portfolio_summary", tools => tools.GetPortfolioSummary("not-a-key"), "accountKey must be the accountKey returned by get_accounts, for example 3f2b8c1e-7d4a-4e9b-9c61-2a5d8e0f4b17." }
     };
 
     [Theory]
@@ -118,7 +121,8 @@ public class When_Trading_Tools_Are_Called
         await _tools.SearchInstruments("MAR");
         await _tools.GetPriceHistory("MARP", "2026-01-01", "2026-06-30");
         await _tools.GetTopMovers("2026-06-30", 5);
-        await _tools.FindAccounts("Smith");
+        await _tools.FindClients("Smith");
+        await _tools.GetAccounts(AccountKey);
         await _tools.ListTrades(AccountKey);
         await _tools.GetPositions(AccountKey);
         await _tools.GetPortfolioSummary(AccountKey);
@@ -127,7 +131,8 @@ public class When_Trading_Tools_Are_Called
         await _repository.Received(1).SearchInstruments("MAR", Arg.Any<CancellationToken>());
         await _repository.Received(1).GetPriceHistory("MARP", new DateOnly(2026, 1, 1), new DateOnly(2026, 6, 30), Arg.Any<CancellationToken>());
         await _repository.Received(1).GetTopMovers(new DateOnly(2026, 6, 30), 5, Arg.Any<CancellationToken>());
-        await _repository.Received(1).FindAccounts("Smith", null, Arg.Any<CancellationToken>());
+        await _repository.Received(1).FindClients("Smith", null, Arg.Any<CancellationToken>());
+        await _repository.Received(1).GetAccounts(Key, Arg.Any<CancellationToken>());
         await _repository.Received(1).ListTrades(Key, null, null, null, 1, Arg.Any<CancellationToken>());
         await _repository.Received(1).GetPositions(Key, Arg.Any<CancellationToken>());
         await _repository.Received(1).GetPortfolioSummary(Key, Arg.Any<CancellationToken>());
@@ -146,11 +151,11 @@ public class When_Trading_Tools_Are_Called
     {
         await _tools.GetTopMovers(count: 1);
         await _tools.GetTopMovers(count: 20);
-        await _tools.FindAccounts("Al");
+        await _tools.FindClients("Al");
         await _tools.ListTrades(AccountKey, page: 1000);
         await _tools.SearchInstruments(new string('x', 100));
-        await _tools.FindAccounts(new string('x', 100));
-        await _tools.FindAccounts(country: new string('x', 50));
+        await _tools.FindClients(new string('x', 100));
+        await _tools.FindClients(country: new string('x', 50));
         await _tools.GetPriceHistory(new string('X', 10));
         await _tools.ListTrades(AccountKey, ticker: new string('X', 10));
         await _tools.GetPriceHistory("MARP", "1900-01-01", "2100-12-31");
@@ -167,17 +172,17 @@ public class When_Trading_Tools_Are_Called
     [InlineData("José", "José")] // the accent sent as a separate combining character
     public async Task it_should_pass_real_names_to_the_repository_with_accents_composed(string name, string expected)
     {
-        await _tools.FindAccounts(name);
+        await _tools.FindClients(name);
 
-        await _repository.Received(1).FindAccounts(expected, null, Arg.Any<CancellationToken>());
+        await _repository.Received(1).FindClients(expected, null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task it_should_find_accounts_by_country_alone()
+    public async Task it_should_find_clients_by_country_alone()
     {
-        await _tools.FindAccounts(country: " Antarctica ");
+        await _tools.FindClients(country: " Antarctica ");
 
-        await _repository.Received(1).FindAccounts(null, "Antarctica", Arg.Any<CancellationToken>());
+        await _repository.Received(1).FindClients(null, "Antarctica", Arg.Any<CancellationToken>());
     }
 
     [Fact]

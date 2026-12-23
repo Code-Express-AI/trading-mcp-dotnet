@@ -95,8 +95,21 @@ public class When_Rows_Are_Filtered_By_Caller : IAsyncLifetime
     {
         var copilotsClient = await AsAdminAsync<string>("SELECT FullName FROM trading.Client WHERE ClientId = 1");
 
-        Assert.NotEmpty(await RepositoryFor("copilot").FindAccounts(copilotsClient, null, default));
-        Assert.Empty(await RepositoryFor("claude").FindAccounts(copilotsClient, null, default));
+        Assert.NotEmpty(await RepositoryFor("copilot").FindClients(copilotsClient, null, default));
+        Assert.Empty(await RepositoryFor("claude").FindClients(copilotsClient, null, default));
+    }
+
+    // The same message as for a key that doesn't exist, so the error doesn't confirm that the client is there.
+    [IntegrationFact]
+    public async Task it_should_report_another_callers_client_as_unknown()
+    {
+        var claudesClient = await AsAdminAsync<Guid>("SELECT ClientKey FROM trading.Client WHERE ClientId = 2");
+        var copilot = RepositoryFor("copilot");
+
+        var hidden = await Assert.ThrowsAsync<ToolArgumentException>(() => copilot.GetAccounts(claudesClient, default));
+        var missing = await Assert.ThrowsAsync<ToolArgumentException>(() => copilot.GetAccounts(Guid.NewGuid(), default));
+
+        Assert.Equal(missing.Message, hidden.Message);
     }
 
     // The same message as for a key that doesn't exist, so the error doesn't confirm that the account is there.
@@ -119,8 +132,8 @@ public class When_Rows_Are_Filtered_By_Caller : IAsyncLifetime
         await IntegrationDatabase.ExecuteAsync("DELETE trading.CallerClient WHERE ClientId = 4", IntegrationDatabase.AdminConnectionString(_database));
         var hiddenClient = await AsAdminAsync<string>("SELECT FullName FROM trading.Client WHERE ClientId = 4");
 
-        Assert.Empty(await RepositoryFor("copilot").FindAccounts(hiddenClient, null, default));
-        Assert.NotEmpty(await RepositoryFor("compliance").FindAccounts(hiddenClient, null, default));
+        Assert.Empty(await RepositoryFor("copilot").FindClients(hiddenClient, null, default));
+        Assert.NotEmpty(await RepositoryFor("compliance").FindClients(hiddenClient, null, default));
     }
 
     // A caller whose role the server couldn't settle (none, or two) gets no role in the session, and sees nothing,

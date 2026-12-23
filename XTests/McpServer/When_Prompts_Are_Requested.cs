@@ -14,7 +14,7 @@ public class When_Prompts_Are_Requested
     {
         var text = TradingPrompts.GetClientReview(" Thompson ");
 
-        Assert.Contains("Call find_accounts with name \"Thompson\".", text);
+        Assert.Contains("Call find_clients with name \"Thompson\".", text);
         Assert.Contains("get_portfolio_summary", text);
     }
 
@@ -22,7 +22,7 @@ public class When_Prompts_Are_Requested
     [InlineData("a", "clientName must be at least 2 characters, for example 'Thompson'.")]
     [InlineData(null, "clientName must be at least 2 characters, for example 'Thompson'.")]
     [InlineData("%%", "clientName may only contain letters, digits, spaces, apostrophes ('), hyphens and full stops.")]
-    public void it_should_refuse_a_client_name_find_accounts_would_refuse(string? clientName, string expectedMessage)
+    public void it_should_refuse_a_client_name_find_clients_would_refuse(string? clientName, string expectedMessage)
     {
         Assert.Equal(expectedMessage, Assert.Throws<ToolArgumentException>(() => TradingPrompts.GetClientReview(clientName!)).Message);
         Assert.Equal(expectedMessage, Assert.Throws<ToolArgumentException>(() => TradingPrompts.GetKycReview(clientName!)).Message);
