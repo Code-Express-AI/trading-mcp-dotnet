@@ -24,7 +24,7 @@ MCP (Model Context Protocol) is the open standard that lets AI assistants discov
 
 ## What you'll learn
 
-I'll show you how to build everything you see in the diagram below, including deploying it to Azure with Entra ID.
+I'll show you how to build everything you see in the diagram below, including deploying it to Azure with Entra ID.[^ef-core]
 
 ![A tool call's path from the host through the MCP server to SQL Server, with every security check it passes](security-layers.png)
 
@@ -157,3 +157,5 @@ Neither licence lets you use the Code Express AI name to promote your own work.
 Made by Liam from [Code Express AI](https://codeexpress.ai). Check out my tutorials on [YouTube](https://www.youtube.com/@CodeExpressAI).
 
 Connecting AI to your own systems? [Book a free 30-minute call](https://codeexpress.ai/#contact) and we'll talk it through.
+
+[^ef-core]: **Prefer EF Core?** I use Dapper because every query is a stored procedure, so EF Core would have little to do. To switch, write your own [ITradingRepository](McpServer/Repository/ITradingRepository.cs) that calls the same procedures with `SqlQuery<T>`. Keep the session context that [TradingRepository](McpServer/Repository/TradingRepository.cs) sets on every connection: row-level security and the audit log depend on it.
