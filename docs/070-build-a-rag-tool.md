@@ -57,7 +57,7 @@ Then start a new Claude Code session, so it sees the new tool ([after adding a t
 Which drug companies could be hurt by the new price controls?
 ```
 
-None of the reports says "drug" or "hurt", but it still finds them. Then:
+None of the reports says "drug" or "hurt", but it still finds them: the answer should name Thornbury Pharma. Then:
 
 ```text
 Do the Thompsons hold any of them?
@@ -67,20 +67,20 @@ That uses `search_analyst_reports`, `find_clients` and `get_client_positions` to
 
 ## 5. Try it as a trader
 
-Some reports are drafts, not yet published, among them a review of Thornbury Pharma. A trader mustn't see a draft before it's published. Connect with a Trader token (see [Least privilege](060-least-privilege.md)) and ask:
+Some reports are drafts, not yet published, among them a review of Thornbury Pharma. A trader mustn't see a draft before it's published. Claude Code has had a Trader token since [Least privilege](060-least-privilege.md#1-a-token-each-for-copilot-claude-code-and-inspector), so ask:
 
 ```text
 Are we about to change our rating on Thornbury Pharma?
 ```
 
-The trader gets the published reports only. Ask the same with the `local` token from [Least privilege](060-least-privilege.md#1-a-token-each-for-copilot-claude-code-and-inspector), which has the Compliance role, and the draft comes back too.
+The trader gets the published reports only. Now [change the token](040-connect-claude-code.md#change-the-token) to `local`, which has the Compliance role, and ask again: the draft comes back too. Change it back to Claude's own token afterwards.
 
 ## 6. Check the table is locked
 
-The server's own login can't read the new table, because `mcp_reader` is denied every table in the `trading` schema, new ones included. Replace `<MCP_READER_PASSWORD>` with the value from `.env`:
+The server's own login can't read the new table, because `mcp_reader` is denied every table in the `trading` schema, new ones included. If you changed `MCP_READER_PASSWORD` in `.env`, use yours:
 
 ```sh
-docker exec trading-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -C -U mcp_reader -P "<MCP_READER_PASSWORD>" -d TradingDemo -Q "SELECT TOP 1 * FROM trading.AnalystReport"
+docker exec trading-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -C -U mcp_reader -P "Reader-ChangeMe-2026x" -d TradingDemo -Q "SELECT TOP 1 * FROM trading.AnalystReport"
 ```
 
 It fails with `The SELECT permission was denied on the object 'AnalystReport'`.

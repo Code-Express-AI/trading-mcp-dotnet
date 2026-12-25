@@ -14,9 +14,9 @@ Built for cybersecurity from the ground up, this repo follows the five principle
 
 - Secure by design
 - Least privilege
+- Keep it simple (KISS)
 - Defense in depth
 - Separation of duties
-- Keep it simple (KISS)
 
 ## What is MCP?
 
@@ -124,7 +124,7 @@ Many MCP servers neglect to add prompts, and it's a really great way to help use
 | `market_overview` | The latest trading day's biggest movers, and whether each move continues a trend |
 | `kyc_review` (compliance only) | A client's KYC file: identity checks, source of funds and follow-ups |
 
-Type `/` in the chat and pick one: `/mcp.trading.client_review` in VS Code, `/mcp__trading__client_review` in Claude Code. They're in [TradingPrompts.cs](McpServer/Prompts/TradingPrompts.cs) and [GetStartedTool.cs](McpServer/Tools/GetStartedTool.cs).
+Type `/` in the chat and pick one: `/mcp.trading.client_review` in VS Code, `/mcp__trading__client_review` in Claude Code. Try `client_review` with the name `Thompson`: there's more than one, so it should stop and ask which you mean. The prompts are in [TradingPrompts.cs](McpServer/Prompts/TradingPrompts.cs) and [GetStartedTool.cs](McpServer/Tools/GetStartedTool.cs).
 
 ## Tested with
 

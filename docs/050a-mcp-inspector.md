@@ -1,6 +1,6 @@
 # Test the server with MCP Inspector
 
-This is the guide for the *MCP Inspector* chapter of the video. <!-- Add the link with the chapter's timestamp once the video is published. -->
+This is the guide for MCP Inspector, which the video uses in the *Build a tool* chapter. <!-- Add the link with the chapter's timestamp once the video is published. -->
 
 [MCP Inspector](https://github.com/modelcontextprotocol/inspector) is the MCP project's own testing tool. It's an MCP client, like Copilot, but with no AI model in it: you choose the tool and its arguments, and you see exactly what comes back. If something works in Inspector but not in Copilot, the problem is in the host's configuration, not the server.
 

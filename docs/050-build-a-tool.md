@@ -48,6 +48,16 @@ The AI wrote the code and the tests, so they can share a mistake. Read them. Fou
 
 Also check that a `clientKey` for a client the caller can't see gets the same error as one that doesn't exist, as in `mcp.GetAccounts`.
 
+### What if somebody types `%%`?
+
+In a SQL `LIKE`, a percent sign matches anything. This is the search without escaping, run as `sa`. If you changed `SA_PASSWORD` in `.env`, use yours:
+
+```sh
+docker exec trading-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -C -U sa -P "Sa-ChangeMe-2026x" -d TradingDemo -Q "SELECT COUNT(*) FROM trading.Client WHERE FullName LIKE '%' + N'%%' + '%'"
+```
+
+It counts every client in the bank: 200. The fix is `@Pattern` in `mcp.FindClients`, in [sql/03_procedures.sql](../sql/03_procedures.sql), and the skill asks for the same in every `LIKE` search.
+
 ## 3. Load it
 
 Stop the server (`Ctrl+C`), then:
@@ -72,7 +82,7 @@ dotnet run --project McpServer
 
 ## 5. Ask again
 
-Reconnect Copilot so it sees the new tool ([after adding a tool](030-connect-copilot.md#after-adding-a-tool)), then in a new chat:
+Reconnect [Copilot](030-connect-copilot.md#after-adding-a-tool) and [Claude Code](040-connect-claude-code.md#after-adding-a-tool), so they see the new tool. Then ask each of them, in a new chat:
 
 ```text
 What does Giovanny Thompson hold?

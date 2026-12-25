@@ -24,7 +24,7 @@ macOS / Linux:
 openssl rand -hex 32
 ```
 
-Stop the server (`Ctrl+C`), then set all three as traders, from the repository root:
+Stop the server (`Ctrl+C`), then set the three as traders, from the repository root. The fourth, `local`, is the `.env` token with the Compliance role. It sees every client and the compliance-only tools, and later chapters use it:
 
 ```sh
 dotnet user-secrets set "Mcp:Tokens:claude:Token" "<claude-token>" --project McpServer
@@ -33,16 +33,13 @@ dotnet user-secrets set "Mcp:Tokens:copilot:Token" "<copilot-token>" --project M
 dotnet user-secrets set "Mcp:Tokens:copilot:Role" "Trader" --project McpServer
 dotnet user-secrets set "Mcp:Tokens:inspector:Token" "<inspector-token>" --project McpServer
 dotnet user-secrets set "Mcp:Tokens:inspector:Role" "Trader" --project McpServer
+dotnet user-secrets set "Mcp:Tokens:local:Token" "Token-ChangeMe-2026x-at-least-32-characters" --project McpServer
+dotnet user-secrets set "Mcp:Tokens:local:Role" "Compliance" --project McpServer
 ```
 
 Each trader sees a different set of clients, with the Thompsons in every set.
 
-Once any token is set in user-secrets, the `.env` token stops working. To keep a Compliance token too, which sees every client and the compliance-only tools, set it as well:
-
-```sh
-dotnet user-secrets set "Mcp:Tokens:local:Token" "Token-ChangeMe-2026x-at-least-32-characters" --project McpServer
-dotnet user-secrets set "Mcp:Tokens:local:Role" "Compliance" --project McpServer
-```
+Once any token is set in user-secrets, the server ignores the one in `.env`, which is why `local` is set here too.
 
 Start the server again, then give each its new token: [Copilot](030-connect-copilot.md) (edit the header), [Claude Code](040-connect-claude-code.md#change-the-token) and [MCP Inspector](050a-mcp-inspector.md#2-connect) (the `Authorization` header).
 
