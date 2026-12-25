@@ -18,6 +18,6 @@ CodeQL, secret scanning and Dependabot are free on public repositories. Private 
 
 ## Deploy from GitHub
 
-The [Azure guide](100-azure-deployment.md) deploys from your own machine, to keep it simple. For a real system, open the web app's **Deployment Center** in the Azure portal, choose **GitHub** with continuous deployment, and **User-assigned identity** for authentication. Azure writes a GitHub Actions workflow into your repository, and stores no password in GitHub: Azure trusts that one repository and branch.
+The [Azure guide](110-azure-deployment.md) deploys from your own machine, to keep it simple. For a real system, open the web app's **Deployment Center** in the Azure portal, choose **GitHub** with continuous deployment, and **User-assigned identity** for authentication. Azure writes a GitHub Actions workflow into your repository, and stores no password in GitHub: Azure trusts that one repository and branch.
 
 That workflow is separate from the build, so it doesn't wait for the tests by itself. Make it wait for the build to pass before you turn it on.

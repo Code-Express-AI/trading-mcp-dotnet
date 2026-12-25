@@ -41,8 +41,8 @@ Moved unchanged, as they were on `v2` at f5df583. Links are relative to the repo
 | 3 | [Run the MCP server, test it with MCP Inspector, then connect Copilot and Claude Code](https://youtu.be/C5sKerNQ2ro) | [Guides 2](docs/902-run-server-and-inspector.md) and [3](docs/03-copilot-or-claude-code.md) |
 | 4 | [MCP tools in C#: the server's code, named tokens, and why I didn't use SQL MCP Server](https://youtu.be/K-cdgviUePM) | [Architecture](#architecture) |
 | 5 | [Securing the server: the request checks in code, what my review caught, and the lethal trifecta](https://youtu.be/YniPEo3axi0) | [Security design](#security-design) |
-| 6 | [Deploy the MCP server to Azure securely, on the free tier](https://youtu.be/GnYsFlmECE8) | [Guide 4](docs/100-azure-deployment.md) |
-| 7 | [Entra ID security for the MCP server on Azure](https://youtu.be/alQYFXMi1cI) | [Guide 5](docs/110-entra-id.md) |
+| 6 | [Deploy the MCP server to Azure securely, on the free tier](https://youtu.be/GnYsFlmECE8) | [Guide 4](docs/110-azure-deployment.md) |
+| 7 | [Entra ID security for the MCP server on Azure](https://youtu.be/alQYFXMi1cI) | [Guide 5](docs/120-entra-id.md) |
 
 The code shown in these videos is tagged [`v1-videos-1-7`](https://github.com/Code-Express-AI/trading-mcp-dotnet/tree/v1-videos-1-7). To run v1 yourself, use the [`release/v1`](https://github.com/Code-Express-AI/trading-mcp-dotnet/tree/release/v1) branch: v1 gets fixes for real vulnerabilities only, until 28 Feb 2027.
 
@@ -114,8 +114,8 @@ The detailed guides walk you through each step, explain why I built it that way,
 1. [Set up the database, and see how it's locked down](docs/901-docker-database.md)
 2. [Run the MCP server and test it with MCP Inspector](docs/902-run-server-and-inspector.md)
 3. [Connect Copilot or Claude Code, then ask questions](docs/03-copilot-or-claude-code.md)
-4. Optional: [Deploy the database and MCP server to Azure](docs/100-azure-deployment.md)
-5. Optional: [Sign in with Microsoft Entra ID on Azure](docs/110-entra-id.md)
+4. Optional: [Deploy the database and MCP server to Azure](docs/110-azure-deployment.md)
+5. Optional: [Sign in with Microsoft Entra ID on Azure](docs/120-entra-id.md)
 6. Optional: [Use a local model](docs/900-local-llm.md)
 
 ### Tests
@@ -148,13 +148,13 @@ Each layer grants only what's needed, and holds even if the one above it fails.
 
 | Layer | Protection |
 |---|---|
-| Who can call | Named bearer tokens locally, [Microsoft Entra ID](docs/110-entra-id.md) in production. Only the expected host names are accepted, which blocks DNS-rebinding attacks |
+| Who can call | Named bearer tokens locally, [Microsoft Entra ID](docs/120-entra-id.md) in production. Only the expected host names are accepted, which blocks DNS-rebinding attacks |
 | How often | A rate limit for each caller |
 | What they can ask | Ten fixed, read-only tools, with every argument checked |
 | What the database allows | `EXECUTE` on the stored procedures and nothing else: `DENY` on every table, fixed columns, row limits, no dynamic SQL |
 | Which rows | Row-level security: each caller sees only the clients it's mapped to, and their accounts and trades |
 | What leaks | Account numbers and emails are masked, and unexpected database errors never reach the model, only a generic message |
-| What's recorded | Every call, in an append-only ledger table whose rows even `sa` can't change or delete. `sa` could still drop the whole database and rebuild it, so on Azure the digests go to immutable Blob Storage, out of `sa`'s reach, and checking the database against them reveals the tampering ([guide 4](docs/100-azure-deployment.md#optional-auditing-and-ledger-digests)). The server writes a row with the outcome, and each stored procedure writes its own before it returns any data, so a call that bypasses the server still leaves a row |
+| What's recorded | Every call, in an append-only ledger table whose rows even `sa` can't change or delete. `sa` could still drop the whole database and rebuild it, so on Azure the digests go to immutable Blob Storage, out of `sa`'s reach, and checking the database against them reveals the tampering ([guide 4](docs/110-azure-deployment.md#optional-auditing-and-ledger-digests)). The server writes a row with the outcome, and each stored procedure writes its own before it returns any data, so a call that bypasses the server still leaves a row |
 
 There's nothing for server-side request forgery (SSRF) to exploit: no tool takes a URL, and the server only connects to its own database and, with Entra ID, to Microsoft's sign-in service, both at addresses set in configuration. In short, SSRF does not apply.
 

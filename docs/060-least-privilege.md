@@ -125,7 +125,7 @@ EXEC mcp.FindClients @Name = N'Thompson';             -- works: the Thompsons cl
   docker exec trading-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -C -U sa -P "Sa-ChangeMe-2026x" -d TradingDemo -Q "DELETE FROM trading.AuditLog"
   ```
 
-  It's refused. `sa` could still drop the whole database, so tampering is detectable, not impossible: on Azure, the ledger's digests are stored out of `sa`'s reach ([Azure](100-azure-deployment.md#optional-auditing-and-ledger-digests)).
+  It's refused. `sa` could still drop the whole database, so tampering is detectable, not impossible: on Azure, the ledger's digests are stored out of `sa`'s reach ([Azure](110-azure-deployment.md#optional-auditing-and-ledger-digests)).
 
 ## 7. Prove it with the tests
 

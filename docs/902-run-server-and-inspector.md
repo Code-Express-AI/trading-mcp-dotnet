@@ -68,7 +68,7 @@ dotnet user-secrets set "ConnectionStrings:Trading" "Server=localhost,1433;Datab
 dotnet user-secrets list --project McpServer
 ```
 
-Once any token is set in user-secrets, `MCP_TOKEN` in `.env` is no longer accepted. To go back to `.env`, run `dotnet user-secrets clear --project McpServer`. In production, the same settings come from App Service configuration instead: see [guide 4](100-azure-deployment.md).
+Once any token is set in user-secrets, `MCP_TOKEN` in `.env` is no longer accepted. To go back to `.env`, run `dotnet user-secrets clear --project McpServer`. In production, the same settings come from App Service configuration instead: see [guide 4](110-azure-deployment.md).
 
 ### Try row-level security
 
