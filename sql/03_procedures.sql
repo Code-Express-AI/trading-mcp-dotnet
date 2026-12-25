@@ -411,6 +411,42 @@ BEGIN
 END
 GO
 
+/* Analyst report chunks closest in meaning to a question, with their report's title, author, date, status and sector.
+   The server turns the question into 384 numbers with the same model that embedded the chunks, and passes them here
+   as a JSON array; the question itself never reaches the database.
+   Exact search, with no vector index: VECTOR_DISTANCE over every chunk the caller may see. The data is tiny, so an
+   index buys nothing, and an approximate index can apply a filter after it finds its nearest matches, and return
+   fewer rows than asked.
+   Traders see published reports only: an unpublished report must not reach a trader before it's published (the
+   information barrier). Compliance sees drafts too. Decided here, from the role in the session context, so no
+   caller can get round it. No client data, so nothing goes in AuditLogClient. */
+CREATE OR ALTER PROCEDURE mcp.SearchAnalystReports
+    @Embedding NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC trading.RecordProcedureCall N'mcp.SearchAnalystReports', NULL;
+    DECLARE @Vector VECTOR(384) = CAST(@Embedding AS VECTOR(384));
+    DECLARE @SeesDrafts BIT =
+        CASE WHEN CAST(SESSION_CONTEXT(N'role') AS NVARCHAR(20)) = N'Compliance' THEN 1 ELSE 0 END;
+
+    /* Only chunks the caller may see count, so a trader learns nothing about drafts from this message. */
+    IF NOT EXISTS (SELECT 1 FROM trading.AnalystReportChunk k JOIN trading.AnalystReport r ON r.AnalystReportId = k.AnalystReportId
+                   WHERE r.Status = N'Published' OR @SeesDrafts = 1)
+       OR EXISTS (SELECT 1 FROM trading.AnalystReportChunk k JOIN trading.AnalystReport r ON r.AnalystReportId = k.AnalystReportId
+                  WHERE k.Embedding IS NULL AND (r.Status = N'Published' OR @SeesDrafts = 1))
+        THROW 50010, N'The analyst reports can''t be searched yet: they aren''t loaded, or have no embeddings. Ask the user to run: dotnet run --project DataGenerator -- --embeddings-only', 1;
+
+    SELECT TOP (10)
+           r.Title, r.Author, r.ReportDate, r.Status, r.Sector, k.ChunkText AS Text,
+           CAST(1 - VECTOR_DISTANCE('cosine', k.Embedding, @Vector) AS DECIMAL(4,3)) AS Similarity
+    FROM   trading.AnalystReportChunk k
+    JOIN   trading.AnalystReport      r ON r.AnalystReportId = k.AnalystReportId
+    WHERE  r.Status = N'Published' OR @SeesDrafts = 1
+    ORDER BY VECTOR_DISTANCE('cosine', k.Embedding, @Vector), k.AnalystReportChunkId;
+END
+GO
+
 /* The only write mcp_reader can make. It can add the server's audit rows (Source 'server') but never read or
    change them, and never write a procedure's row. */
 CREATE OR ALTER PROCEDURE mcp.WriteAudit
@@ -448,6 +484,7 @@ GRANT EXECUTE ON mcp.GetPositions        TO mcp_reader;
 GRANT EXECUTE ON mcp.GetClientPositions  TO mcp_reader;
 GRANT EXECUTE ON mcp.GetPortfolioSummary TO mcp_reader;
 GRANT EXECUTE ON mcp.SearchKycNotes      TO mcp_reader;
+GRANT EXECUTE ON mcp.SearchAnalystReports TO mcp_reader;
 GRANT EXECUTE ON mcp.WriteAudit          TO mcp_reader;
 GO
 

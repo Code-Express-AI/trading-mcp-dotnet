@@ -189,6 +189,58 @@ public class When_Rows_Are_Filtered_By_Caller : IAsyncLifetime
         Assert.Equal("Only compliance can search KYC notes.", refused.Message);
     }
 
+    // Two reports with one chunk each and a made-up vector: no model needed. Traders get the published one only.
+    [IntegrationFact]
+    public async Task it_should_show_draft_analyst_reports_to_compliance_only()
+    {
+        var vector = new float[384];
+        vector[0] = 1;
+        var json = JsonSerializer.Serialize(vector);
+        await IntegrationDatabase.ExecuteAsync($"""
+            DELETE trading.AnalystReportChunk; DELETE trading.AnalystReport;
+            INSERT trading.AnalystReport (FileName, Title, Author, ReportDate, Status, Sector)
+            VALUES (N'published.md', N'Published report', N'Test', '2025-12-01', N'Published', N'Energy'),
+                   (N'draft.md',     N'Draft report',     N'Test', '2025-12-01', N'Draft',     N'Energy');
+            INSERT trading.AnalystReportChunk (AnalystReportId, ChunkNumber, Heading, ChunkText, Embedding)
+            SELECT AnalystReportId, 1, Title, Title, CAST(N'{json}' AS VECTOR(384)) FROM trading.AnalystReport;
+            """, IntegrationDatabase.AdminConnectionString(_database));
+
+        async Task<string[]> TitlesFor(string tokenName) =>
+            [.. (await RepositoryFor(tokenName).SearchAnalystReports(vector, default)).Select(chunk => chunk.Title).Order()];
+
+        Assert.Equal(["Draft report", "Published report"], await TitlesFor("compliance"));
+        Assert.Equal(["Published report"], await TitlesFor("copilot"));
+        Assert.Equal(["Published report"], await TitlesFor("nobody"));
+    }
+
+    // A trader whose only chunks have no embedding is told to embed them, but drafts without one don't count.
+    [IntegrationFact]
+    public async Task it_should_ask_for_embeddings_only_when_the_caller_s_own_chunks_lack_them()
+    {
+        var vector = new float[384];
+        vector[0] = 1;
+        var json = JsonSerializer.Serialize(vector);
+        await IntegrationDatabase.ExecuteAsync($"""
+            DELETE trading.AnalystReportChunk; DELETE trading.AnalystReport;
+            INSERT trading.AnalystReport (FileName, Title, Author, ReportDate, Status, Sector)
+            VALUES (N'published.md', N'Published report', N'Test', '2025-12-01', N'Published', N'Energy'),
+                   (N'draft.md',     N'Draft report',     N'Test', '2025-12-01', N'Draft',     N'Energy');
+            INSERT trading.AnalystReportChunk (AnalystReportId, ChunkNumber, Heading, ChunkText, Embedding)
+            SELECT AnalystReportId, 1, Title, Title,
+                   CASE WHEN Status = N'Published' THEN CAST(N'{json}' AS VECTOR(384)) END
+            FROM   trading.AnalystReport;
+            """, IntegrationDatabase.AdminConnectionString(_database));
+
+        Assert.Single(await RepositoryFor("copilot").SearchAnalystReports(vector, default));
+        var refused = await Assert.ThrowsAsync<ToolArgumentException>(() => RepositoryFor("compliance").SearchAnalystReports(vector, default));
+        Assert.StartsWith("The analyst reports can't be searched yet", refused.Message);
+
+        await IntegrationDatabase.ExecuteAsync("DELETE trading.AnalystReportChunk; DELETE trading.AnalystReport;",
+            IntegrationDatabase.AdminConnectionString(_database));
+        var notLoaded = await Assert.ThrowsAsync<ToolArgumentException>(() => RepositoryFor("copilot").SearchAnalystReports(vector, default));
+        Assert.StartsWith("The analyst reports can't be searched yet", notLoaded.Message);
+    }
+
     [IntegrationFact]
     public async Task it_should_show_nothing_to_an_unmapped_caller_or_one_with_no_identity()
     {

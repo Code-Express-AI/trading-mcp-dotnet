@@ -40,3 +40,47 @@ BEGIN
     ) WITH (LEDGER = ON (APPEND_ONLY = ON));
 END
 GO
+
+/* Analyst reports, searched by meaning. The text comes from the markdown files in DataGenerator/Data/AnalystReports,
+   one report per file, loaded by `dotnet run --project DataGenerator -- --embeddings-only`. Each report is split into
+   chunks the embedding model can read whole (MarkdownChunker), one row each, and the chunks are what gets searched.
+   No client data, so no row-level security. Traders may see published reports only: mcp.SearchAnalystReports decides
+   that from the caller's role. */
+IF OBJECT_ID(N'trading.AnalystReport') IS NULL
+BEGIN
+    CREATE TABLE trading.AnalystReport (
+        AnalystReportId  INT IDENTITY(1,1) NOT NULL,
+        AnalystReportKey UNIQUEIDENTIFIER  NOT NULL CONSTRAINT DF_AnalystReport_Key DEFAULT NEWID(),
+        FileName         NVARCHAR(200)     NOT NULL,   -- how the loader knows a file is already loaded
+        Title            NVARCHAR(200)     NOT NULL,
+        Author           NVARCHAR(100)     NOT NULL,
+        ReportDate       DATE              NOT NULL,
+        Status           NVARCHAR(10)      NOT NULL,
+        Sector           NVARCHAR(50)      NOT NULL,
+        CONSTRAINT PK_AnalystReport          PRIMARY KEY (AnalystReportId),
+        CONSTRAINT UQ_AnalystReport_Key      UNIQUE (AnalystReportKey),
+        CONSTRAINT UQ_AnalystReport_FileName UNIQUE (FileName),
+        CONSTRAINT CK_AnalystReport_Status   CHECK (Status IN (N'Draft', N'Published'))
+    );
+END
+GO
+
+/* No vector index on Embedding: with a few dozen chunks, an exact search is instant (see mcp.SearchAnalystReports). */
+IF OBJECT_ID(N'trading.AnalystReportChunk') IS NULL
+BEGIN
+    CREATE TABLE trading.AnalystReportChunk (
+        AnalystReportChunkId  INT IDENTITY(1,1) NOT NULL,
+        AnalystReportChunkKey UNIQUEIDENTIFIER  NOT NULL CONSTRAINT DF_AnalystReportChunk_Key DEFAULT NEWID(),
+        AnalystReportId       INT               NOT NULL,
+        ChunkNumber           INT               NOT NULL,   -- from 1, in the order the chunks appear in the report
+        Heading               NVARCHAR(200)     NOT NULL,
+        ChunkText             NVARCHAR(MAX)     NOT NULL,   -- starts with "Title > Heading"; this is what gets embedded
+        Embedding             VECTOR(384)       NULL,
+        CONSTRAINT PK_AnalystReportChunk        PRIMARY KEY (AnalystReportChunkId),
+        CONSTRAINT UQ_AnalystReportChunk_Key    UNIQUE (AnalystReportChunkKey),
+        CONSTRAINT UQ_AnalystReportChunk_Number UNIQUE (AnalystReportId, ChunkNumber),
+        CONSTRAINT FK_AnalystReportChunk_AnalystReport FOREIGN KEY (AnalystReportId) REFERENCES trading.AnalystReport (AnalystReportId)
+    );
+    CREATE INDEX IX_AnalystReportChunk_AnalystReportId ON trading.AnalystReportChunk (AnalystReportId);
+END
+GO

@@ -21,6 +21,8 @@ internal static class EmbeddedTables
 {
     public static IReadOnlyList<EmbeddedTable> All { get; } =
     [
-        new("KYC notes", "trading.KycNote", "KycNoteId", "Note", Redact: true)
+        new("KYC notes", "trading.KycNote", "KycNoteId", "Note", Redact: true),
+        new("analyst report chunks", "trading.AnalystReportChunk", "AnalystReportChunkId", "ChunkText", Redact: false,
+            LoadMissingText: (connection, countTokens) => AnalystReportLoader.LoadMissingAsync(connection, countTokens))
     ];
 }

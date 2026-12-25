@@ -29,6 +29,7 @@ public class When_Reader_Permissions_Are_Listed
             "mcp_reader GRANT EXECUTE mcp.GetPriceHistory",
             "mcp_reader GRANT EXECUTE mcp.GetTopMovers",
             "mcp_reader GRANT EXECUTE mcp.ListTrades",
+            "mcp_reader GRANT EXECUTE mcp.SearchAnalystReports",
             "mcp_reader GRANT EXECUTE mcp.SearchInstruments",
             "mcp_reader GRANT EXECUTE mcp.SearchKycNotes",
             "mcp_reader GRANT EXECUTE mcp.WriteAudit",

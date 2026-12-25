@@ -42,6 +42,9 @@ public class When_Trading_Tools_Are_Called
         { "search_kyc_notes", tools => tools.SearchKycNotes("source of funds", "a"), "clientName must be at least 2 characters, for example 'Thompson', or left out." },
         { "search_kyc_notes", tools => tools.SearchKycNotes("source of funds", new string('x', 101)), "clientName must be at most 100 characters." },
         { "search_kyc_notes", tools => tools.SearchKycNotes("source of funds", "%%"), "clientName may only contain letters, digits, spaces, apostrophes ('), hyphens and full stops." },
+        { "search_analyst_reports", tools => tools.SearchAnalystReports(" ab "), "question must be at least 3 characters, for example 'outlook for banks'." },
+        { "search_analyst_reports", tools => tools.SearchAnalystReports(null!), "question must be at least 3 characters, for example 'outlook for banks'." },
+        { "search_analyst_reports", tools => tools.SearchAnalystReports(new string('x', 501)), "question must be at most 500 characters." },
         { "find_clients", tools => tools.FindClients("a"), "name must be at least 2 characters, for example 'Thompson'." },
         { "find_clients", tools => tools.FindClients(" a "), "name must be at least 2 characters, for example 'Thompson'." },
         { "find_clients", tools => tools.FindClients(null!), "Give name (at least 2 characters, for example 'Thompson'), country (for example 'United Kingdom'), or both." },
@@ -230,6 +233,34 @@ public class When_Trading_Tools_Are_Called
             "Ask the user to run: dotnet run --project DataGenerator -- --embeddings-only",
             exception.Message);
         await _repository.DidNotReceiveWithAnyArgs().SearchKycNotes(default!, default, default);
+    }
+
+    [Fact]
+    public async Task it_should_search_analyst_reports_with_the_question_s_embedding()
+    {
+        var embedding = new float[TextEmbedder.Dimensions];
+        _embedder.Embed("outlook for banks").Returns(embedding);
+        _repository.SearchAnalystReports(embedding, Arg.Any<CancellationToken>()).Returns(
+        [
+            new AnalystReportChunk("Banks and insurers when rates fall", "Hamish Grant, Financials Research", new DateTime(2026, 11, 17),
+                "Published", "Financials", "Banks and insurers when rates fall > Banks\n\nBanks that rely mostly on lending...", 0.612m)
+        ]);
+
+        var chunks = await _tools.SearchAnalystReports("outlook for banks");
+
+        Assert.Equal("search_analyst_reports", _audit.ToolName);
+        Assert.Equal("Hamish Grant, Financials Research", Assert.Single(chunks).Author);
+    }
+
+    [Fact]
+    public async Task it_should_tell_the_model_how_to_get_the_embedding_model_for_the_analyst_reports()
+    {
+        _embedder.Embed(Arg.Any<string>()).Returns(_ => throw new EmbeddingModelNotFoundException(".cache/all-MiniLM-L6-v2"));
+
+        var exception = await Assert.ThrowsAsync<ToolArgumentException>(() => _tools.SearchAnalystReports("outlook for banks"));
+
+        Assert.StartsWith("The analyst reports can't be searched yet: the embedding model isn't downloaded.", exception.Message);
+        await _repository.DidNotReceiveWithAnyArgs().SearchAnalystReports(default!, default);
     }
 
     private sealed class RecordingAuditService : IAuditService

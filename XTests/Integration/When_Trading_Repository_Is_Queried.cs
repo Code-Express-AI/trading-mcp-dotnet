@@ -59,6 +59,28 @@ public class When_Trading_Repository_Is_Queried
         Assert.Contains("P1234567", closest.Note);
     }
 
+    // A chunk's own vector as the question finds that chunk first, with similarity 1, so no model is needed.
+    [IntegrationFact]
+    public async Task it_should_find_an_analyst_report_chunk_by_its_embedding()
+    {
+        var embedding = await IntegrationDatabase.QueryScalarAsync<string?>("""
+            SELECT TOP 1 CAST(k.Embedding AS NVARCHAR(MAX))
+            FROM   trading.AnalystReportChunk k JOIN trading.AnalystReport r ON r.AnalystReportId = k.AnalystReportId
+            WHERE  k.Embedding IS NOT NULL AND r.FileName = N'healthcare-medicine-access-bill.md'
+            ORDER BY k.ChunkNumber
+            """);
+        Assert.SkipWhen(embedding is null, "The analyst reports aren't embedded. Run: dotnet run --project DataGenerator -- --embeddings-only");
+
+        var chunks = await _repository.SearchAnalystReports(JsonSerializer.Deserialize<float[]>(embedding!)!, default);
+
+        var closest = chunks[0];
+        Assert.Equal("The Medicine Access Bill and what it means for pharma", closest.Title);
+        Assert.Equal("Sofia Reyes, Healthcare Research", closest.Author);
+        Assert.Equal(("Published", "Healthcare"), (closest.Status, closest.Sector));
+        Assert.Equal(1.000m, closest.Similarity);
+        Assert.InRange(chunks.Count, 1, 10);
+    }
+
     [IntegrationFact]
     public async Task it_should_find_the_planted_clients_by_country()
     {

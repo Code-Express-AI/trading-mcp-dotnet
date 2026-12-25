@@ -125,6 +125,9 @@ public sealed class TradingRepository(Func<SqlConnection> connect, Func<ClaimsPr
         QueryAsync<KycNote>("mcp.SearchKycNotes",
             new { Embedding = JsonSerializer.Serialize(embedding), ClientName = clientName }, ct);
 
+    public Task<IReadOnlyList<AnalystReportChunk>> SearchAnalystReports(float[] embedding, CancellationToken ct) =>
+        QueryAsync<AnalystReportChunk>("mcp.SearchAnalystReports", new { Embedding = JsonSerializer.Serialize(embedding) }, ct);
+
     /// <summary>Writes one audit row. Deliberately not cancellable: an audit entry should survive a cancelled request.</summary>
     public async Task WriteAuditAsync(
         string caller, string tool, string parameters, int? rows, int durationMs, bool success, string? error,

@@ -134,7 +134,7 @@ public class When_Data_Loader_Is_Run : IDisposable
     {
         var seeder = new FakeDatabaseSeeder(containsData: true) { NotesWithoutEmbeddings = [(7, "DOB 06/14/1985. Source of funds: salary.")] };
         var embeddedTexts = new List<string>();
-        var loader = new DataLoader(_ => seeder, _output, _errorOutput, FakeEmbedder(embeddedTexts));
+        var loader = new DataLoader(_ => seeder, _output, _errorOutput, FakeEmbedder(embeddedTexts), KycNotesOnly);
 
         var exitCode = await loader.RunAsync(["--embeddings-only"], ConnectionString, _directory.Path);
 
@@ -148,7 +148,7 @@ public class When_Data_Loader_Is_Run : IDisposable
     public async Task it_should_load_the_data_and_then_embed_the_notes_with_all()
     {
         var seeder = new FakeDatabaseSeeder { NotesWithoutEmbeddings = [(1, "Annual review.")] };
-        var loader = new DataLoader(_ => seeder, _output, _errorOutput, FakeEmbedder([]));
+        var loader = new DataLoader(_ => seeder, _output, _errorOutput, FakeEmbedder([]), KycNotesOnly);
 
         var exitCode = await loader.RunAsync([.. SmallDataSet, "--all"], ConnectionString, _directory.Path);
 
@@ -173,7 +173,7 @@ public class When_Data_Loader_Is_Run : IDisposable
     public async Task it_should_not_load_the_model_when_every_note_already_has_an_embedding()
     {
         var seeder = new FakeDatabaseSeeder(containsData: true);
-        var loader = new DataLoader(_ => seeder, _output, _errorOutput, FailIfEmbedderLoaded);
+        var loader = new DataLoader(_ => seeder, _output, _errorOutput, FailIfEmbedderLoaded, KycNotesOnly);
 
         var exitCode = await loader.RunAsync(["--embeddings-only"], ConnectionString, _directory.Path);
 
@@ -211,6 +211,9 @@ public class When_Data_Loader_Is_Run : IDisposable
         Assert.Equal(["Report dated 2026-01-05."], embeddedTexts);
         Assert.Contains("Done. 1 analyst reports can now be searched by meaning.", _output.ToString());
     }
+
+    // The KYC notes alone: the other tables' loaders read files into a real database, which the fake seeder hasn't got.
+    private static readonly EmbeddedTable[] KycNotesOnly = [.. EmbeddedTables.All.Where(table => table.Table == "trading.KycNote")];
 
     private static Task<LoadedModel> FailIfEmbedderLoaded(string modelDirectory) =>
         throw new InvalidOperationException("The embedding model shouldn't be loaded.");

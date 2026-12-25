@@ -52,6 +52,9 @@ internal sealed class DatabaseSeeder(string connectionString) : IDatabaseSeeder
         Console.WriteLine("Clearing existing data (AuditLog is left alone)...");
 
         // Children before parents, so no foreign key is ever left pointing at a deleted row.
+        // The analyst reports are dated from the data's last day, so they go too, and reload with the embeddings.
+        await ExecuteNonQueryAsync(connection, transaction, "DELETE FROM trading.AnalystReportChunk");
+        await ExecuteNonQueryAsync(connection, transaction, "DELETE FROM trading.AnalystReport");
         await ExecuteNonQueryAsync(connection, transaction, "DELETE FROM trading.KycNote");
         await ExecuteNonQueryAsync(connection, transaction, "DELETE FROM trading.Trade");
         await ExecuteNonQueryAsync(connection, transaction, "DELETE FROM trading.InstrumentPrice");

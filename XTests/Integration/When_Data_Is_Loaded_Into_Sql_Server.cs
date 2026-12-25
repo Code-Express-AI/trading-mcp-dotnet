@@ -24,6 +24,7 @@ public class When_Data_Is_Loaded_Into_Sql_Server : IAsyncLifetime
         await IntegrationDatabase.ExecuteAsync($"CREATE DATABASE [{_database}]", IntegrationDatabase.AdminConnectionString("master"));
         _created = true;
         await IntegrationDatabase.RunScriptAsync("01_schema.sql", ConnectionString);
+        await IntegrationDatabase.RunScriptAsync("04_added_tables.sql", ConnectionString);   // --reset clears the analyst reports too
     }
 
     public async ValueTask DisposeAsync()

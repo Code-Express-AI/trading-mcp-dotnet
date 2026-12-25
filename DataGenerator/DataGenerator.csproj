@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <None Include="Data\Kyc\kyc-notes.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Data\AnalystReports\*.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
