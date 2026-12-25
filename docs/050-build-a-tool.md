@@ -6,18 +6,7 @@ We add one tool, `get_client_positions`: every holding in every account of one c
 
 The new tool takes the `clientKey` that `find_clients` returns, not a name. Two clients can share a name, and a trader never wants their holdings added together.
 
-## If you get stuck
-
-Your code will look a bit different from the video: the AI writes it fresh each time. The finished tool, which passes every test, is on the [`v2-example-1`](https://github.com/Code-Express-AI/trading-mcp-dotnet/tree/v2-example-1) branch. Compare with it, or switch to it and carry on from there. `git stash -u` puts your own changes aside first, new files included:
-
-```sh
-git fetch
-git stash -u
-git switch v2-example-1
-git pull
-```
-
-Then [load it](#3-load-it).
+Stuck? The finished version is at the [end](#if-you-get-stuck).
 
 ## 1. Ask the question first
 
@@ -96,3 +85,16 @@ It should take two calls: `find_clients`, then `get_client_positions`.
 - **Copilot still calls `get_accounts` and `get_positions`:** it hasn't seen the new tool. Restart the server, reconnect Copilot, and start a new chat.
 - **The tool says "The server couldn't complete this request":** the real error is in the server's terminal. The usual cause is that `db-init` didn't run, or stopped with an error, so the procedure or its grant is missing.
 - **`db-init` fails:** a mistake in the SQL. Its output names the line.
+
+## If you get stuck
+
+Your code will look a bit different from the video: the AI writes it fresh each time. The finished tool, which passes every test, is on the [`v2-example-1`](https://github.com/Code-Express-AI/trading-mcp-dotnet/tree/v2-example-1) branch. Compare with it, or switch to it and carry on from there. `git stash -u` puts your own changes aside first, new files included:
+
+```sh
+git fetch
+git stash -u
+git switch v2-example-1
+git pull
+```
+
+Then [load it](#3-load-it).

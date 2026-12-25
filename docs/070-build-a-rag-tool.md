@@ -4,18 +4,7 @@ This is the guide for the *Build a RAG tool* chapter of the video. <!-- Add the 
 
 We add the bank's analyst reports to SQL Server, and one tool, `search_analyst_reports`, that searches them by meaning. The reports are already in the repository, in [DataGenerator/Data/AnalystReports/](../DataGenerator/Data/AnalystReports/); the example adds the tables, the loader, the procedure and the tool.
 
-## If you get stuck
-
-Your code will look a bit different from the video. The finished version, which passes every test, is on the [`v2-example-2`](https://github.com/Code-Express-AI/trading-mcp-dotnet/tree/v2-example-2) branch. It includes the tool from [Build a tool](050-build-a-tool.md). Compare with it, or switch to it and carry on from there:
-
-```sh
-git fetch
-git stash -u
-git switch v2-example-2
-git pull
-```
-
-Then [load it](#3-load-it).
+Stuck? The finished version is at the [end](#if-you-get-stuck).
 
 ## 1. Build it
 
@@ -101,3 +90,16 @@ It fails with `The SELECT permission was denied on the object 'AnalystReport'`.
 - **"The analyst reports can't be searched yet":** the reports or their embeddings aren't loaded. Run `dotnet run --project DataGenerator -- --embeddings-only`.
 - **Claude doesn't use the new tool:** start a new Claude Code session. If it's still missing, check the server was restarted after `db-init`.
 - **The tool says "The server couldn't complete this request":** the real error is in the server's terminal. The usual cause is that `db-init` didn't run, or stopped with an error.
+
+## If you get stuck
+
+Your code will look a bit different from the video. The finished version, which passes every test, is on the [`v2-example-2`](https://github.com/Code-Express-AI/trading-mcp-dotnet/tree/v2-example-2) branch. It includes the tool from [Build a tool](050-build-a-tool.md). Compare with it, or switch to it and carry on from there:
+
+```sh
+git fetch
+git stash -u
+git switch v2-example-2
+git pull
+```
+
+Then [load it](#3-load-it).

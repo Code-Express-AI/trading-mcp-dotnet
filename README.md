@@ -1,14 +1,22 @@
-# Secure, read-only MCP server for SQL Server: a real-world example in C# and .NET
+# Secure, read-only MCP server with RAG for SQL Server: a real-world example in C# and .NET
 
 [![build](https://github.com/Code-Express-AI/trading-mcp-dotnet/actions/workflows/build.yml/badge.svg)](https://github.com/Code-Express-AI/trading-mcp-dotnet/actions/workflows/build.yml)
 
 ## Project purpose
 
-This project uses MCP to connect AI assistants, such as GitHub Copilot or Claude, to an existing SQL Server database. The example I use is a fictional bank's stock trading system. The assistant can query the data but **can't change anything in the database**.
+This project uses MCP to connect AI assistants, such as GitHub Copilot or Claude, to an existing SQL Server database. The example I use is a fictional bank's stock trading system, with analyst reports to search by meaning (RAG).
 
 ![Asking Copilot about the trading data](demo.gif)
 
-Watch the [intro video on YouTube](https://youtu.be/4QRRuhrqIQU) to see it in action, including Copilot trying to delete data and failing.
+Watch the [video on YouTube](TODO) to see it in action, including live demonstrations of prompt injection attacks, threat detection, and layered defenses.
+
+Built for cybersecurity from the ground up, this repo follows the five principles of security:
+
+- Secure by design
+- Least privilege
+- Defense in depth
+- Separation of duties
+- Keep it simple (KISS)
 
 ## What is MCP?
 
@@ -16,31 +24,13 @@ MCP (Model Context Protocol) is the open standard that lets AI assistants discov
 
 ## What you'll learn
 
-I'll show you how to:
-
-- **Build a real MCP server, not hello world:**
-  - Read-only MCP tools that work together, built with a skill in Copilot or Claude Code
-  - RAG: search by meaning in SQL Server 2025, behind the same security
-  - Descriptions that help the model pick the right tool
-  - Errors the model can act on
-  - Logging of rejected requests, so token guessing and flooding leave a trace
-  - Tests
-- **Lock it down in layers, so each security layer holds even if the one above fails:**
-  - Token authentication
-  - Rate limits
-  - Fixed, read-only tools with argument checks
-  - Stored-procedure-only database access
-  - Row-level security, so each caller sees only its own clients
-  - Data masking
-  - A database audit log of every tool call, written by both the server and the database itself, whose rows even `sa` can't change or delete, and where a saved digest reveals any other tampering
+I'll show you how to build everything you see in the diagram below, including deploying it to Azure with Entra ID.
 
 ![A tool call's path from the host through the MCP server to SQL Server, with every security check it passes](security-layers.png)
 
-"Impossible" means through this server: no tool writes, and the database lets the server run only its own stored procedures, none of which can change the trading data. Prompt injection can still mislead the model or leak what it reads.
-
 ## Try it for free
 
-Everything except the optional Azure deployment runs on your own machine. You'll need:
+You can run everything for free on your local machine. You'll need:
 
 - [Git](https://git-scm.com/)
 - [.NET 11 SDK](https://dotnet.microsoft.com/download)
@@ -50,9 +40,7 @@ Everything except the optional Azure deployment runs on your own machine. You'll
 - [Node.js](https://nodejs.org/) (optional: only needed to test the server with [MCP Inspector](docs/050a-mcp-inspector.md))
 - An [Azure account](https://azure.microsoft.com/free/) (optional: only for the Azure deployment guide)
 
-All of it is free for personal use. SQL Server runs in Docker as the free Developer edition, and the Azure deployment fits within Azure's free tiers for App Service and Azure SQL Database.
-
-Some of you can't run Docker, or host a database at all, on a work machine because of security restrictions. That's fine: everything here works on a personal machine at home.
+The Azure deployment, including Entra ID, fits within Azure's free tiers for App Service and Azure SQL Database.
 
 ## Quick start
 
@@ -152,7 +140,7 @@ The MCP SDK and its authorization support are changing quickly. If something doe
 
 ## Licence
 
-Copyright © 2026 Liam Grossmann, trading as [Code Express AI](https://codeexpress.ai).
+Copyright © 2026–2027 Liam Grossmann, trading as [Code Express AI](https://codeexpress.ai).
 
 - **Code:** [Apache License 2.0](LICENSE). This covers the C# projects, SQL scripts, Docker files, tests, and code snippets in the documentation.
 - **Documentation:** [CC BY-SA 4.0](LICENSE-DOCS). This covers this README and the guides in [docs/](docs/).

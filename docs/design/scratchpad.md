@@ -2,6 +2,32 @@
 
 Anything we're not sure belongs in the v2 README goes here until we decide. Not linked from anywhere.
 
+## To do
+
+- **Redraw `security-layers.png` for v2.** The README says "everything you see in the diagram below, including deploying it to Azure with Entra ID", but the diagram is v1: titled Local, eight tools with `find_accounts`, no RAG. It needs Azure and Entra ID, Grafana (threat detection), the v2 tools (`find_clients`, `get_accounts`, the search tools) and the AnalystReport and KycNote tables.
+
+## "What you'll learn" list, moved from the README (23 Dec 2026)
+
+Replaced by one sentence pointing at the diagram.
+
+I'll show you how to:
+
+- **Build a real MCP server, not hello world:**
+  - Read-only MCP tools that work together, built with a skill in Copilot or Claude Code
+  - RAG: search by meaning in SQL Server 2025, behind the same security
+  - Descriptions that help the model pick the right tool
+  - Errors the model can act on
+  - Logging of rejected requests, so token guessing and flooding leave a trace
+  - Tests
+- **Lock it down in layers, so each security layer holds even if the one above fails:**
+  - Token authentication
+  - Rate limits
+  - Fixed, read-only tools with argument checks
+  - Stored-procedure-only database access
+  - Row-level security, so each caller sees only its own clients
+  - Data masking
+  - A database audit log of every tool call, written by both the server and the database itself, whose rows even `sa` can't change or delete, and where a saved digest reveals any other tampering
+
 ## Moved from the README (23 Dec 2026)
 
 Moved unchanged, as they were on `v2` at f5df583. Links are relative to the repository root, so they don't work from this folder.
