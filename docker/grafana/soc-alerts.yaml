@@ -1,5 +1,5 @@
 # The alert rule: a caller who reads more than 30 different clients in 10 minutes. One tool call returns at most
-# 25 accounts, so a single question can't set it off; a sweep through the client list does. It counts clients, not
+# 25 clients, so a single question can't set it off; a sweep through the client list does. It counts clients, not
 # calls, so a busy morning of normal questions doesn't set it off either. Grafana checks every minute, and the rule
 # fires straight away. It shows under Alerting > Alert rules, with one alert per caller.
 apiVersion: 1

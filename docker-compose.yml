@@ -67,9 +67,11 @@ services:
       SOC_READER_PASSWORD: ${SOC_READER_PASSWORD:-}   # for the SOC data source; empty, and it can't connect
     volumes:
       - grafana-data:/data
-      # The SOC data source and alert rule (docker/grafana), next to the image's own provisioning files.
+      # The SOC data source, alert rule and dashboard (docker/grafana), next to the image's own provisioning files.
       - ./docker/grafana/soc-datasource.yaml:/otel-lgtm/grafana/conf/provisioning/datasources/soc.yaml:ro
       - ./docker/grafana/soc-alerts.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/soc.yaml:ro
+      - ./docker/grafana/soc-dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/soc.yaml:ro
+      - ./docker/grafana/soc-dashboard.json:/otel-lgtm/soc-dashboard.json:ro
 
   # Optional: LiteLLM, an AI gateway in front of the model, so Grafana shows the question and the answer too. Only
   # starts when asked (profile "gateway"), and needs an Anthropic API key: every call is charged to it. Claude Code

@@ -1,0 +1,478 @@
+{
+  "uid": "soc-clients-read",
+  "title": "SOC: clients read per caller",
+  "tags": [
+    "soc"
+  ],
+  "timezone": "browser",
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "editable": false,
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Clients read in the last 10 minutes",
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "soc"
+      },
+      "timeFrom": "10m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "soc"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT ISNULL(Caller, CallerKey) AS Caller, ClientsRead\nFROM soc.ClientsReadPerCaller($__timeFrom(), $__timeTo())\nORDER BY ClientsRead DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#EAB839",
+                "value": 26
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          },
+          "noValue": "No clients read"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^ClientsRead$/",
+          "values": true
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Clients read per caller, over each 10-minute window",
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "soc"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "soc"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH Digits AS (SELECT d FROM (VALUES (0),(1),(2),(3),(4),(5),(6),(7),(8),(9)) AS x(d)),\n     Minutes AS (SELECT DATEADD(MINUTE, -(tens.d * 10 + ones.d), $__timeTo()) AS t\n                 FROM Digits tens CROSS JOIN Digits ones),\n     Callers AS (SELECT CallerKey, ISNULL(Caller, CallerKey) AS Caller\n                 FROM soc.ClientsReadPerCaller(DATEADD(MINUTE, -10, $__timeFrom()), $__timeTo())),\n     Counts AS (SELECT m.t, c.CallerKey, c.ClientsRead\n                FROM Minutes m\n                CROSS APPLY soc.ClientsReadPerCaller(DATEADD(MINUTE, -10, m.t), m.t) c)\nSELECT m.t AS time, k.Caller AS metric, ISNULL(n.ClientsRead, 0) AS ClientsRead\nFROM Minutes m\nCROSS JOIN Callers k\nLEFT JOIN Counts n ON n.t = m.t AND n.CallerKey = k.CallerKey\nWHERE m.t >= $__timeFrom()\nORDER BY m.t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#EAB839",
+                "value": 26
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          },
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 3,
+            "gradientMode": "scheme",
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "pointSize": 6,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Tool calls per minute, by caller",
+      "gridPos": {
+        "h": 10,
+        "w": 10,
+        "x": 0,
+        "y": 16
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "soc"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "soc"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT $__timeGroupAlias(OccurredAtUtc, '1m'), ISNULL(Caller, CallerKey) AS metric, COUNT(*) AS Calls\nFROM soc.ToolCalls\nWHERE $__timeFilter(OccurredAtUtc)\nGROUP BY $__timeGroup(OccurredAtUtc, '1m'), ISNULL(Caller, CallerKey)\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Latest tool calls",
+      "gridPos": {
+        "h": 10,
+        "w": 14,
+        "x": 10,
+        "y": 16
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "soc"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "soc"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT TOP (50) OccurredAtUtc AS Time, ISNULL(Caller, CallerKey) AS Caller, Host, ToolName AS Tool,\n       RowsReturned AS [Rows], DurationMs AS [Ms], CASE WHEN Success = 1 THEN 'OK' ELSE 'Failed' END AS Result\nFROM soc.ToolCalls\nWHERE $__timeFilter(OccurredAtUtc)\nORDER BY OccurredAtUtc DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Result"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "OK": {
+                        "color": "green",
+                        "index": 0
+                      },
+                      "Failed": {
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              },
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Conversation through LiteLLM: each message once, oldest first",
+      "gridPos": {
+        "h": 14,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "min_over_time({service_name=\"litellm\"}\n| json role=\"role\", c=\"content\", t0=\"content[0].type\", x0=\"content[0].text\", x1=\"content[1].text\", x2=\"content[2].text\", x3=\"content[3].text\", x4=\"content[4].text\", x5=\"content[5].text\", x6=\"content[6].text\", x7=\"content[7].text\", n0=\"content[0].name\", n1=\"content[1].name\", n2=\"content[2].name\", n3=\"content[3].name\", id0=\"content[0].id\", id1=\"content[1].id\", id2=\"content[2].id\", id3=\"content[3].id\", r0=\"content[0].tool_use_id\", fin=\"finish_reason\", ans=\"message.content\"\n| label_format q=`{{ if and (eq .role \"user\") .t0 (ne .t0 \"tool_result\") }}{{ if and .x0 (not (hasPrefix \"<\" .x0)) }}{{ .x0 }}{{ else if and .x1 (not (hasPrefix \"<\" .x1)) }}{{ .x1 }}{{ else if and .x2 (not (hasPrefix \"<\" .x2)) }}{{ .x2 }}{{ else if and .x3 (not (hasPrefix \"<\" .x3)) }}{{ .x3 }}{{ else if and .x4 (not (hasPrefix \"<\" .x4)) }}{{ .x4 }}{{ else if and .x5 (not (hasPrefix \"<\" .x5)) }}{{ .x5 }}{{ else if and .x6 (not (hasPrefix \"<\" .x6)) }}{{ .x6 }}{{ else if and .x7 (not (hasPrefix \"<\" .x7)) }}{{ .x7 }}{{ end }}{{ else if and (eq .role \"user\") (not .t0) }}{{ .c }}{{ end }}`\n| label_format kind=`{{ if .fin }}{{ if .ans }}{{ if hasPrefix \"{\\\"title\\\"\" .ans }}Claude Code{{ else }}Answer{{ end }}{{ end }}{{ else if eq .role \"user\" }}{{ if eq .t0 \"tool_result\" }}Tool{{ else if hasPrefix \"[SUGGESTION\" .q }}Claude Code{{ else if contains \"stepped away\" .q }}Claude Code{{ else if contains \"<session>\" .x0 }}{{ else if and .q (not (hasPrefix \"<\" .q)) }}Question{{ end }}{{ else if eq .role \"assistant\" }}{{ if or .n0 .n1 .n2 .n3 }}Model{{ end }}{{ end }}`, text=`{{ if .fin }}{{ if hasPrefix \"{\\\"title\\\"\" .ans }}names the chat: {{ .ans }}{{ else }}{{ .ans | replace \"\\n\" \" \" | trunc 220 }}{{ end }}{{ else if eq .role \"user\" }}{{ if eq .t0 \"tool_result\" }}returns data to the model ({{ .r0 }}){{ else if hasPrefix \"[SUGGESTION\" .q }}asks the model to guess your next question{{ else if contains \"stepped away\" .q }}asks the model for a recap{{ else }}{{ .q | replace \"\\n\" \" \" | trunc 220 }}{{ end }}{{ else }}calls {{ if .n0 }}{{ .n0 }} ({{ .id0 }}){{ else if .n1 }}{{ .n1 }} ({{ .id1 }}){{ else if .n2 }}{{ .n2 }} ({{ .id2 }}){{ else }}{{ .n3 }} ({{ .id3 }}){{ end }}{{ end }}`\n| kind != \"\"\n| unwrap observed_timestamp [$__range]) by (kind, text) / 1000000",
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "When",
+              "Value #A": "When",
+              "kind": "Who",
+              "text": "What"
+            },
+            "indexByName": {
+              "Value": 0,
+              "Value #A": 0,
+              "kind": 1,
+              "text": 2
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "When",
+                "desc": false
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": true
+            },
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "When"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              },
+              {
+                "id": "custom.width",
+                "value": 190
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Who"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Question": {
+                        "color": "blue",
+                        "index": 0
+                      },
+                      "Model": {
+                        "color": "purple",
+                        "index": 1
+                      },
+                      "Tool": {
+                        "color": "orange",
+                        "index": 2
+                      },
+                      "Answer": {
+                        "color": "green",
+                        "index": 3
+                      },
+                      "Claude Code": {
+                        "color": "text",
+                        "index": 4
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+# The SOC dashboard (soc-dashboard.json): clients read per caller (green, amber above 25, red from 50), tool calls per
+# minute, the latest tool calls (without their arguments), and the conversation through LiteLLM from Loki.
+# It refreshes every 5 seconds. The SQL panels read through the SOC data source, as the alert rule does; the conversation reads Loki.
+apiVersion: 1
+
+providers:
+  - name: SOC
+    folder: SOC
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /otel-lgtm/soc-dashboard.json
