@@ -301,6 +301,39 @@ BEGIN
 END
 GO
 
+/* Every holding in every account of one client, in one call: the same as get_accounts, then get_positions for
+   each account. AccountKey comes back so the model can go on to list_trades or get_portfolio_summary. */
+CREATE OR ALTER PROCEDURE mcp.GetClientPositions
+    @ClientKey UNIQUEIDENTIFIER
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET IMPLICIT_TRANSACTIONS OFF;   -- so the AuditLogClient row commits on its own
+    DECLARE @Arguments NVARCHAR(4000) = (SELECT @ClientKey AS clientKey FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
+    DECLARE @AuditId BIGINT;
+    EXEC trading.RecordProcedureCall N'mcp.GetClientPositions', @Arguments, @AuditId OUTPUT;
+
+    /* Row-level security hides other traders' clients, so a hidden client gets the same message as a missing one. */
+    DECLARE @ClientId INT;
+    SELECT @ClientId = ClientId FROM trading.Client WHERE ClientKey = @ClientKey;
+    IF @ClientId IS NULL
+        THROW 50007, N'Unknown clientKey. Use find_clients to look it up.', 1;
+
+    /* The client, recorded whether or not they hold anything: the caller asked about this client. */
+    INSERT trading.AuditLogClient (AuditId, ClientId) VALUES (@AuditId, @ClientId);
+
+    SELECT TOP (500)
+           a.AccountKey, a.AccountType, a.BaseCurrency,
+           p.Ticker, p.InstrumentName, p.Sector, p.Currency,
+           p.NetQuantity, p.AvgBuyPrice, p.PriceAsOf, p.LastPrice, p.MarketValue, p.UnrealisedPnL,
+           CAST(CASE WHEN p.AvgBuyPrice > 0 THEN (p.LastPrice / p.AvgBuyPrice - 1) * 100 END AS DECIMAL(9,2)) AS UnrealisedPnLPct
+    FROM   trading.v_PositionValuation p
+    JOIN   trading.Account a ON a.AccountId = p.AccountId
+    WHERE  a.ClientId = @ClientId
+    ORDER BY a.AccountId, p.MarketValue DESC;
+END
+GO
+
 /* One row per sector plus a TOTAL row. */
 CREATE OR ALTER PROCEDURE mcp.GetPortfolioSummary
     @AccountKey UNIQUEIDENTIFIER
@@ -412,6 +445,7 @@ GRANT EXECUTE ON mcp.FindClients         TO mcp_reader;
 GRANT EXECUTE ON mcp.GetAccounts         TO mcp_reader;
 GRANT EXECUTE ON mcp.ListTrades          TO mcp_reader;
 GRANT EXECUTE ON mcp.GetPositions        TO mcp_reader;
+GRANT EXECUTE ON mcp.GetClientPositions  TO mcp_reader;
 GRANT EXECUTE ON mcp.GetPortfolioSummary TO mcp_reader;
 GRANT EXECUTE ON mcp.SearchKycNotes      TO mcp_reader;
 GRANT EXECUTE ON mcp.WriteAudit          TO mcp_reader;

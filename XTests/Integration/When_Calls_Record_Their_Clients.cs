@@ -59,6 +59,17 @@ public class When_Calls_Record_Their_Clients
     }
 
     [IntegrationFact]
+    public async Task it_should_record_the_client_whose_positions_were_asked_about()
+    {
+        var repository = IntegrationDatabase.RepositoryFor(_caller, role: "Compliance");
+        var client = (await repository.FindClients("Giovanny Thompson", null, default))[0];
+
+        await repository.GetClientPositions(client.ClientKey, default);
+
+        Assert.Equal(client.ClientName, await RecordedClientNamesAsync("mcp.GetClientPositions"));
+    }
+
+    [IntegrationFact]
     public async Task it_should_record_no_client_for_an_unknown_account()
     {
         await Assert.ThrowsAsync<ToolArgumentException>(() =>

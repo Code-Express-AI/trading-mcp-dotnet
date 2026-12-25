@@ -38,6 +38,7 @@ public class When_Trading_Repository_Is_Queried
         Assert.Contains(await _repository.GetAccounts(client.ClientKey, default), account => account.AccountKey == accountKey);
         Assert.NotEmpty(await _repository.ListTrades(accountKey, null, null, null, 1, default));
         Assert.NotEmpty(await _repository.GetPositions(accountKey, default));
+        Assert.Contains(await _repository.GetClientPositions(client.ClientKey, default), position => position.AccountKey == accountKey);
         Assert.Contains(await _repository.GetPortfolioSummary(accountKey, default), summary => summary.Sector == "TOTAL");
     }
 
@@ -125,6 +126,14 @@ public class When_Trading_Repository_Is_Queried
     public async Task it_should_report_an_unknown_client_as_an_argument_problem_for_the_model()
     {
         var exception = await Assert.ThrowsAsync<ToolArgumentException>(() => _repository.GetAccounts(Guid.NewGuid(), default));
+
+        Assert.Equal("Unknown clientKey. Use find_clients to look it up.", exception.Message);
+    }
+
+    [IntegrationFact]
+    public async Task it_should_report_an_unknown_client_for_client_positions_as_an_argument_problem_for_the_model()
+    {
+        var exception = await Assert.ThrowsAsync<ToolArgumentException>(() => _repository.GetClientPositions(Guid.NewGuid(), default));
 
         Assert.Equal("Unknown clientKey. Use find_clients to look it up.", exception.Message);
     }

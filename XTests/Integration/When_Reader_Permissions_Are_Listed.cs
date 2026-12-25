@@ -22,6 +22,7 @@ public class When_Reader_Permissions_Are_Listed
             "mcp_reader GRANT CONNECT",
             "mcp_reader GRANT EXECUTE mcp.FindClients",
             "mcp_reader GRANT EXECUTE mcp.GetAccounts",
+            "mcp_reader GRANT EXECUTE mcp.GetClientPositions",
             "mcp_reader GRANT EXECUTE mcp.GetDatasetInfo",
             "mcp_reader GRANT EXECUTE mcp.GetPortfolioSummary",
             "mcp_reader GRANT EXECUTE mcp.GetPositions",

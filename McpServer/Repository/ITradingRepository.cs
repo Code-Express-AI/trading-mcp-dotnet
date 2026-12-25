@@ -13,6 +13,7 @@ public interface ITradingRepository
     Task<IReadOnlyList<Trade>> ListTrades(
         Guid accountKey, DateOnly? from, DateOnly? to, string? ticker, int page, CancellationToken ct);
     Task<IReadOnlyList<Position>> GetPositions(Guid accountKey, CancellationToken ct);
+    Task<IReadOnlyList<ClientPosition>> GetClientPositions(Guid clientKey, CancellationToken ct);
     Task<IReadOnlyList<SectorSummary>> GetPortfolioSummary(Guid accountKey, CancellationToken ct);
     Task<IReadOnlyList<KycNote>> SearchKycNotes(float[] embedding, string? clientName, CancellationToken ct);
     Task WriteAuditAsync(

@@ -125,6 +125,27 @@ public class When_Rows_Are_Filtered_By_Caller : IAsyncLifetime
         Assert.Equal(missing.Message, hidden.Message);
     }
 
+    // A client with holdings that only copilot (of the traders) sees: copilot and compliance see all its holdings,
+    // claude and an unmapped caller are told the client is unknown, as for a key that doesn't exist.
+    [IntegrationFact]
+    public async Task it_should_show_a_clients_positions_only_to_callers_who_see_the_client()
+    {
+        var clientId = await AsAdminAsync<int>(
+            "SELECT TOP 1 ClientId FROM trading.v_PositionValuation WHERE ClientId % 4 = 1 AND FullName NOT LIKE N'% Thompson' ORDER BY ClientId");
+        var copilotsClient = await AsAdminAsync<Guid>($"SELECT ClientKey FROM trading.Client WHERE ClientId = {clientId}");
+        var holdings = await CountAsAdminAsync("trading.v_PositionValuation", $"t.ClientId = {clientId}");
+
+        Assert.True(holdings > 0);
+        Assert.Equal(holdings, (await RepositoryFor("copilot").GetClientPositions(copilotsClient, default)).Count);
+        Assert.Equal(holdings, (await RepositoryFor("compliance").GetClientPositions(copilotsClient, default)).Count);
+        var missing = await Assert.ThrowsAsync<ToolArgumentException>(() => RepositoryFor("copilot").GetClientPositions(Guid.NewGuid(), default));
+        foreach (var tokenName in new[] { "claude", "nobody" })
+        {
+            var hidden = await Assert.ThrowsAsync<ToolArgumentException>(() => RepositoryFor(tokenName).GetClientPositions(copilotsClient, default));
+            Assert.Equal(missing.Message, hidden.Message);
+        }
+    }
+
     // A client no trader has, as the generator does for the clients in Antarctica: behind the information barrier.
     [IntegrationFact]
     public async Task it_should_show_compliance_a_client_that_no_trader_sees()

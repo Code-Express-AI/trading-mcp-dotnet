@@ -129,6 +129,21 @@ public sealed class TradingTools(ITradingRepository repo, IAuditService audit, I
             return repo.GetPositions(key, ct);
         });
 
+    [McpServerTool(Name = "get_client_positions", ReadOnly = true)]
+    [Description("Every holding in every account of one client, in one call, valued at the latest close: the account " +
+                 "(accountKey, type, base currency), quantity, average buy price, market value and unrealised profit/loss " +
+                 "(amount and %), grouped by account, largest first. At most 500 rows. Use it instead of get_accounts " +
+                 "followed by get_positions for each account when you need all of a client's holdings; use get_positions " +
+                 "for a single account.")]
+    public Task<IReadOnlyList<ClientPosition>> GetClientPositions(
+        [Description("The clientKey returned by find_clients, e.g. '3f2a8c1e-5b7d-4e9a-a1c2-0d4e6f8b9a7c'.")] string clientKey,
+        CancellationToken ct = default) =>
+        audit.RunAsync("get_client_positions", new { clientKey }, () =>
+        {
+            var key = ToolArguments.ParseClientKey(clientKey);
+            return repo.GetClientPositions(key, ct);
+        });
+
     [McpServerTool(Name = "get_portfolio_summary", ReadOnly = true)]
     [Description("An account's market value and unrealised P&L grouped by sector, with a TOTAL row.")]
     public Task<IReadOnlyList<SectorSummary>> GetPortfolioSummary(

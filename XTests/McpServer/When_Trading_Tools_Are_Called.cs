@@ -61,6 +61,7 @@ public class When_Trading_Tools_Are_Called
         { "find_clients", tools => tools.FindClients("%%"), NameMessage },
         { "get_accounts", tools => tools.GetAccounts("45"), ClientKeyMessage },
         { "get_accounts", tools => tools.GetAccounts(null!), ClientKeyMessage },
+        { "get_client_positions", tools => tools.GetClientPositions("45"), ClientKeyMessage },
         { "search_instruments", tools => tools.SearchInstruments("﻿﻿"), "text may only contain letters, digits, spaces, apostrophes ('), hyphens and full stops." },
         { "get_price_history", tools => tools.GetPriceHistory("BRIP﻿"), TickerMessage },
         { "list_trades", tools => tools.ListTrades(AccountKey, ticker: "BRIP﻿"), TickerMessage },
@@ -125,6 +126,7 @@ public class When_Trading_Tools_Are_Called
         await _tools.GetAccounts(AccountKey);
         await _tools.ListTrades(AccountKey);
         await _tools.GetPositions(AccountKey);
+        await _tools.GetClientPositions(AccountKey);
         await _tools.GetPortfolioSummary(AccountKey);
 
         await _repository.Received(1).GetDatasetInfo(Arg.Any<CancellationToken>());
@@ -135,6 +137,7 @@ public class When_Trading_Tools_Are_Called
         await _repository.Received(1).GetAccounts(Key, Arg.Any<CancellationToken>());
         await _repository.Received(1).ListTrades(Key, null, null, null, 1, Arg.Any<CancellationToken>());
         await _repository.Received(1).GetPositions(Key, Arg.Any<CancellationToken>());
+        await _repository.Received(1).GetClientPositions(Key, Arg.Any<CancellationToken>());
         await _repository.Received(1).GetPortfolioSummary(Key, Arg.Any<CancellationToken>());
     }
 

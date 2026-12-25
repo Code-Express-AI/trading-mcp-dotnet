@@ -46,6 +46,7 @@ GRANT EXECUTE ON mcp.FindClients         TO [$(MCP_APP_IDENTITY)];
 GRANT EXECUTE ON mcp.GetAccounts         TO [$(MCP_APP_IDENTITY)];
 GRANT EXECUTE ON mcp.ListTrades          TO [$(MCP_APP_IDENTITY)];
 GRANT EXECUTE ON mcp.GetPositions        TO [$(MCP_APP_IDENTITY)];
+GRANT EXECUTE ON mcp.GetClientPositions  TO [$(MCP_APP_IDENTITY)];
 GRANT EXECUTE ON mcp.GetPortfolioSummary TO [$(MCP_APP_IDENTITY)];
 GRANT EXECUTE ON mcp.SearchKycNotes      TO [$(MCP_APP_IDENTITY)];
 GRANT EXECUTE ON mcp.WriteAudit          TO [$(MCP_APP_IDENTITY)];

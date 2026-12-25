@@ -114,6 +114,9 @@ public sealed class TradingRepository(Func<SqlConnection> connect, Func<ClaimsPr
     public Task<IReadOnlyList<Position>> GetPositions(Guid accountKey, CancellationToken ct) =>
         QueryAsync<Position>("mcp.GetPositions", new { AccountKey = accountKey }, ct);
 
+    public Task<IReadOnlyList<ClientPosition>> GetClientPositions(Guid clientKey, CancellationToken ct) =>
+        QueryAsync<ClientPosition>("mcp.GetClientPositions", new { ClientKey = clientKey }, ct);
+
     public Task<IReadOnlyList<SectorSummary>> GetPortfolioSummary(Guid accountKey, CancellationToken ct) =>
         QueryAsync<SectorSummary>("mcp.GetPortfolioSummary", new { AccountKey = accountKey }, ct);
 
