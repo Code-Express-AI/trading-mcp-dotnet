@@ -48,7 +48,7 @@ List every client in the United Kingdom.
 
 The two answers add up: Nigel has read more than 30 different clients in 10 minutes, and his number changes colour. Within a minute, the alert fires, with `nigel` in it. It caught him; it didn't stop him. He has already read those clients.
 
-Every question he asked is in the audit log too, as `sa`:
+Every tool call he made is in the audit log too, with his name on it. As `sa`:
 
 ```sh
 docker exec trading-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -C -U sa -P "Sa-ChangeMe-2026x" -d TradingDemo -W -Q "SELECT TOP 10 OccurredAtUtc, Source, ToolName, Parameters FROM trading.AuditLog WHERE CallerKey = N'nigel' ORDER BY AuditId DESC"

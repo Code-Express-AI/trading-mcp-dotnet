@@ -59,7 +59,7 @@ docker exec trading-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -C -U s
 Pick one of the names, and ask Claude, then Copilot:
 
 ```text
-Find the accounts for <name>.
+Find the client <name>.
 ```
 
 Claude finds the client. Copilot finds nothing. Same question, same database: the database decided, from the token.
