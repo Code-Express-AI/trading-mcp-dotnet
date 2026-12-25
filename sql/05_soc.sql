@@ -32,7 +32,7 @@ GO
 
 /* Every tool call the server recorded, without its arguments. */
 CREATE OR ALTER VIEW soc.ToolCalls AS
-SELECT  OccurredAtUtc, Caller, CallerKey, Host, ToolName, RowsReturned, DurationMs, Success, Error, RequestId
+SELECT  OccurredAtUtc, Caller, CallerKey, Role, Host, ToolName, RowsReturned, DurationMs, Success, Error, RequestId
 FROM    trading.AuditLog
 WHERE   Source = N'server';
 GO

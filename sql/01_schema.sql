@@ -114,7 +114,7 @@ CREATE INDEX IX_Trade_Instrument_Time ON trading.Trade(InstrumentId, TradeTimest
    The server's rows have the outcome: rows returned, duration, success and error. The procedure's rows don't
    depend on the server: anyone who runs a procedure, even with the mcp_reader password and their own code, leaves
    one. For those, ToolName holds the procedure name and Parameters its arguments. DatabaseUser is who the database
-   saw. Caller, CallerKey and RequestId come from the session context the server sets, so they're only as
+   saw. Caller, CallerKey, Role and RequestId come from the session context the server sets, so they're only as
    trustworthy as the server. Host and ToolCallId come from the MCP host, so they're for matching logs, not evidence.
    An append-only ledger table: rows can be added but never updated or deleted, not even by sa.
    SQL Server also chains a hash through every row, and sys.sp_verify_database_ledger checks it against a
@@ -135,6 +135,7 @@ CREATE TABLE trading.AuditLog (
     Source         NVARCHAR(10)  NOT NULL CONSTRAINT CK_AuditLog_Source CHECK (Source IN (N'server', N'procedure')),
     DatabaseUser   NVARCHAR(128) NOT NULL,
     CallerKey      NVARCHAR(128) NULL,        -- the key row-level security used
+    Role           NVARCHAR(20)  NULL,        -- Trader or Compliance, as it was at the time of the call
     RequestId      CHAR(32)      NULL,        -- the request's trace ID: a tool call's 'server' and 'procedure' rows share it
     Host           NVARCHAR(200) NULL,        -- Source 'server' only: the host that sent the call, e.g. claude-code 2.1.346
     ToolCallId     NVARCHAR(100) NULL         -- Source 'server' only: the model's ID for the tool call, sent by the host

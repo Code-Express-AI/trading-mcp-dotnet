@@ -23,7 +23,7 @@ public class When_Procedures_Record_Their_Own_Calls
         await IntegrationDatabase.RepositoryFor("copilot").FindClients(_marker, null, default);
 
         Assert.Equal(1, await CountCallsAsync(
-            "ToolName = N'mcp.FindClients' AND DatabaseUser = N'mcp_reader' AND Caller = N'copilot' AND CallerKey = N'copilot' AND Success IS NULL"));
+            "ToolName = N'mcp.FindClients' AND DatabaseUser = N'mcp_reader' AND Caller = N'copilot' AND CallerKey = N'copilot' AND Role = N'Trader' AND Success IS NULL"));
     }
 
     // Someone with the mcp_reader password and their own code still leaves a row, with the database user it saw.
@@ -32,7 +32,7 @@ public class When_Procedures_Record_Their_Own_Calls
     {
         await RunAsReaderAsync($"EXEC mcp.FindClients @Name = N'{_marker}';");
 
-        Assert.Equal(1, await CountCallsAsync("DatabaseUser = N'mcp_reader' AND Caller IS NULL AND CallerKey IS NULL"));
+        Assert.Equal(1, await CountCallsAsync("DatabaseUser = N'mcp_reader' AND Caller IS NULL AND CallerKey IS NULL AND Role IS NULL"));
     }
 
     // Otherwise BEGIN TRAN; EXEC ...; ROLLBACK would return the data and then remove the record.

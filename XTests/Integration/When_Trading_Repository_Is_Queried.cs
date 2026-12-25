@@ -149,7 +149,7 @@ public class When_Trading_Repository_Is_Queried
     {
         const string countSql = """
             SELECT COUNT(*) FROM trading.AuditLog
-            WHERE Caller = 'integration-test' AND Source = N'server' AND DatabaseUser = N'mcp_reader' AND CallerKey = N'local'
+            WHERE Caller = 'integration-test' AND Source = N'server' AND DatabaseUser = N'mcp_reader' AND CallerKey = N'local' AND Role = N'Compliance'
             """;
         var before = await IntegrationDatabase.QueryScalarAsync<int>(countSql);
 

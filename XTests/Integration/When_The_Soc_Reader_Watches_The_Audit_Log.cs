@@ -38,7 +38,7 @@ public class When_The_Soc_Reader_Watches_The_Audit_Log
     [IntegrationFact]
     public async Task it_should_read_the_tool_calls()
     {
-        await IntegrationDatabase.ExecuteAsync("SELECT TOP 1 * FROM soc.ToolCalls", SocReader);
+        await IntegrationDatabase.ExecuteAsync("SELECT TOP 1 Caller, Role, ToolName FROM soc.ToolCalls", SocReader);
     }
 
     [IntegrationFact]

@@ -242,7 +242,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT TOP (50) OccurredAtUtc AS Time, ISNULL(Caller, CallerKey) AS Caller, Host, ToolName AS Tool,\n       RowsReturned AS [Rows], DurationMs AS [Ms], CASE WHEN Success = 1 THEN 'OK' ELSE 'Failed' END AS Result\nFROM soc.ToolCalls\nWHERE $__timeFilter(OccurredAtUtc)\nORDER BY OccurredAtUtc DESC"
+          "rawSql": "SELECT TOP (50) OccurredAtUtc AS Time, ISNULL(Caller, CallerKey) AS Caller, Role, Host, ToolName AS Tool,\n       RowsReturned AS [Rows], DurationMs AS [Ms], CASE WHEN Success = 1 THEN 'OK' ELSE 'Failed' END AS Result\nFROM soc.ToolCalls\nWHERE $__timeFilter(OccurredAtUtc)\nORDER BY OccurredAtUtc DESC"
         }
       ],
       "fieldConfig": {

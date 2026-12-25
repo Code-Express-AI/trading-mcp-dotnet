@@ -21,6 +21,11 @@ IF SCHEMA_ID(N'mcp') IS NULL
     EXEC(N'CREATE SCHEMA mcp');
 GO
 
+-- A database created before AuditLog had a Role column gets it here, not in 04, because the procedures below need it.
+IF COL_LENGTH(N'trading.AuditLog', N'Role') IS NULL
+    ALTER TABLE trading.AuditLog ADD Role NVARCHAR(20) NULL;
+GO
+
 /* Every read procedure calls this first, so the database records each call itself, whoever runs it.
    It closes two gaps:
    - Inside the caller's transaction, a ROLLBACK after the rows come back would remove the record.
@@ -43,11 +48,12 @@ BEGIN
     SET IMPLICIT_TRANSACTIONS OFF;
     IF @@TRANCOUNT > 0
         THROW 50009, N'This procedure can''t run inside a transaction.', 1;
-    INSERT trading.AuditLog (Source, DatabaseUser, Caller, CallerKey, RequestId, ToolName, Parameters)
+    INSERT trading.AuditLog (Source, DatabaseUser, Caller, CallerKey, Role, RequestId, ToolName, Parameters)
     VALUES (N'procedure',
             USER_NAME(),
             CAST(SESSION_CONTEXT(N'caller') AS NVARCHAR(200)),
             CAST(SESSION_CONTEXT(N'caller_key') AS NVARCHAR(128)),
+            CAST(SESSION_CONTEXT(N'role') AS NVARCHAR(20)),
             CAST(SESSION_CONTEXT(N'request_id') AS CHAR(32)),
             @ProcedureName, @Arguments);
     SET @AuditId = SCOPE_IDENTITY();
@@ -387,9 +393,10 @@ CREATE OR ALTER PROCEDURE mcp.WriteAudit
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT trading.AuditLog (Source, DatabaseUser, CallerKey, RequestId, Caller, ToolName, Parameters,
+    INSERT trading.AuditLog (Source, DatabaseUser, CallerKey, Role, RequestId, Caller, ToolName, Parameters,
                              RowsReturned, DurationMs, Success, Error, Host, ToolCallId)
     VALUES (N'server', USER_NAME(), CAST(SESSION_CONTEXT(N'caller_key') AS NVARCHAR(128)),
+            CAST(SESSION_CONTEXT(N'role') AS NVARCHAR(20)),
             CAST(SESSION_CONTEXT(N'request_id') AS CHAR(32)),
             @Caller, @ToolName, @Parameters, @RowsReturned, @DurationMs, @Success, @Error, @Host, @ToolCallId);
 END
