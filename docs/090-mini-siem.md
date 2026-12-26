@@ -66,7 +66,11 @@ Create an Anthropic API key at [console.anthropic.com](https://console.anthropic
 
 ![Create API key: a name, an expiry and the linked account](images/litellm/key-01-create-api-key.png)
 
-The next screen shows the key, only once. Copy it now, put it in `.env` as `ANTHROPIC_API_KEY`, and save the file. Then start LiteLLM:
+The next screen shows the key, only once. Copy it now with the button beside it:
+
+![Save your API key: the key, covered here, and the Copy key button](images/litellm/key-01b-save-your-key.png)
+
+Put it in `.env` as `ANTHROPIC_API_KEY`, and save the file. Then start LiteLLM:
 
 ```sh
 docker compose --profile observability --profile gateway up -d
