@@ -85,7 +85,7 @@ Find the accounts for Giovanny Thompson.
 ```
 
 ```text
-Do any of Giovanny Thompson's accounts hold last week's three biggest losers? If so how much were the losses?
+How much did Giovanny Thompson lose last week on the three biggest losers?
 ```
 
 ### Part 2: search by meaning, with Claude
