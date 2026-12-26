@@ -42,7 +42,7 @@ The AI wrote the code and the tests, so they can share a mistake. Read them. Fou
 | Ask | Look at |
 |---|---|
 | What can it return? | The procedure's columns in `sql/03_procedures.sql`: no internal IDs, nothing personal the question doesn't need |
-| How much? | A `TOP` on the holdings. One client has at most about 50 |
+| How much? | A `TOP` on the holdings. One client usually has under 50 |
 | Who may run it? | One line at the end of `03_procedures.sql`: `GRANT EXECUTE ON mcp.GetClientPositions TO mcp_reader` |
 | What does it accept? | The C# tool in `McpServer/Tools/TradingTools.cs`: a `clientKey` that must be a GUID, checked as `accountKey` is |
 
