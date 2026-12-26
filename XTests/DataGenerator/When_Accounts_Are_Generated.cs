@@ -8,7 +8,9 @@ public class When_Accounts_Are_Generated
     private static readonly DateTime FirstTradingDay = new(2024, 1, 1);
     private static readonly DateTime LastTradingDay = new(2025, 1, 1);
 
-    private static readonly List<Client> Clients = ClientGenerator.Generate(1234, 50, FirstTradingDay);
+    // The example clients have hand-written accounts (When_Example_Clients_Are_Generated).
+    private static readonly List<Client> Clients =
+        ClientGenerator.Generate(1234, 50, FirstTradingDay).Where(client => !ExampleClients.Contains(client)).ToList();
 
     [Fact]
     public void it_should_give_every_client_between_one_and_three_accounts_with_unique_numbers()

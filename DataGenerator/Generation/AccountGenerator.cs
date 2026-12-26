@@ -18,17 +18,26 @@ internal static class AccountGenerator
         // Keeping the duplicates in SeedData.Currencies keeps the weighting, so most accounts are in USD.
         var currencies = SeedData.Currencies.Where(currency => instruments.Any(instrument => instrument.Currency == currency)).ToList();
         var latestOpeningDay = Math.Max(1, (lastTradingDay - firstTradingDay).Days - MinimumDaysOfHistory);
-        var usedAccountNumbers = new HashSet<string>();
+        var usedAccountNumbers = ExampleClients.ById.Values.SelectMany(client => client.Accounts).Select(account => account.Number).ToHashSet();
         var accounts = new List<Account>();
 
         foreach (var client in clients)
         {
-            var accountCount = ChooseAccountCount(random);
-            if (SeedData.IsExampleClient(client))
+            if (ExampleClients.Contains(client))
             {
-                accountCount = Math.Max(accountCount, SeedData.ExampleClientMinimumAccounts);
+                foreach (var example in ExampleClients.ById[client.Id].Accounts)
+                {
+                    // With few --years, an account older than the data opens on its first day.
+                    var openedOn = lastTradingDay.AddDays(-example.OpenedDaysBeforeEnd);
+                    accounts.Add(new Account(
+                        accounts.Count + 1, client.Id, example.Number, example.Type, example.Currency,
+                        openedOn < firstTradingDay ? firstTradingDay : openedOn));
+                }
+
+                continue;
             }
 
+            var accountCount = ChooseAccountCount(random);
             for (var i = 0; i < accountCount; i++)
             {
                 accounts.Add(new Account(

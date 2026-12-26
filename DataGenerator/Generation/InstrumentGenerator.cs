@@ -5,7 +5,7 @@ namespace TradingDataGenerator.Generation;
 internal static class InstrumentGenerator
 {
     // Company names are a random prefix plus a sector suffix, e.g. "Marlowe Pharma". The planted companies come first,
-    // so they exist for any seed and get their readable tickers.
+    // with nothing random about them (SeedData.PlantedCompanies).
     public static List<Instrument> Generate(Random random, int count)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan(count, SeedData.MaxInstruments);
@@ -14,13 +14,20 @@ internal static class InstrumentGenerator
         var usedNames = new HashSet<string>();
         var usedTickers = new HashSet<string>();
         var instruments = new List<Instrument>(count);
-        var planted = new Queue<(string Prefix, string Suffix)>(SeedData.PlantedCompanies);
+
+        foreach (var company in SeedData.PlantedCompanies.Take(count))
+        {
+            var (sector, annualDrift, annualVolatility) = SeedData.CompanyNameSuffixes[company.Suffix];
+            var name = $"{company.Prefix} {company.Suffix}";
+            usedNames.Add(name);
+            usedTickers.Add(company.Ticker);
+            instruments.Add(new Instrument(
+                instruments.Count + 1, company.Ticker, name, sector, company.Currency, company.LastClose, annualDrift, annualVolatility));
+        }
 
         while (instruments.Count < count)
         {
-            var (prefix, suffix) = planted.Count > 0
-                ? planted.Dequeue()
-                : (random.Pick(SeedData.CompanyNamePrefixes), random.Pick(suffixes));
+            var (prefix, suffix) = (random.Pick(SeedData.CompanyNamePrefixes), random.Pick(suffixes));
             var name = $"{prefix} {suffix}";
             if (!usedNames.Add(name))
             {

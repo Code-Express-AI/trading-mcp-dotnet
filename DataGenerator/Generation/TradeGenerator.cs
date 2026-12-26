@@ -124,7 +124,7 @@ internal static class TradeGenerator
     }
 
     // Fees are 5 basis points (0.05%) of the trade value, with a minimum of 1.00.
-    private static decimal CalculateFees(decimal quantity, decimal price) =>
+    public static decimal CalculateFees(decimal quantity, decimal price) =>
         Math.Round(Math.Max(1.00m, quantity * price * 0.0005m), 2);
 
     // Some time during market hours, 09:30 to 16:00.

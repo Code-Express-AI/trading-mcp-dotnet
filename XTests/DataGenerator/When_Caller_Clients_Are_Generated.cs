@@ -13,7 +13,7 @@ public class When_Caller_Clients_Are_Generated
         ClientCalled(2, "Milan Bernier"),   // claude's quarter
         ClientCalled(3, "Ann Lee"),         // inspector's quarter
         ClientCalled(4, "Bo Kim"),          // the shared quarter
-        ClientCalled(5, "Tessie Thompson"), // copilot's quarter by number, but every Thompson is shared
+        ClientCalled(53, "Tessie Thompson"), // copilot's quarter by number, but the example clients are shared
         new(8, "Nils Penguin", "x@example.com", "Antarctica", "Growth", new DateTime(2024, 1, 1)) // shared quarter, but behind the barrier
     ];
 
@@ -34,10 +34,10 @@ public class When_Caller_Clients_Are_Generated
     }
 
     [Fact]
-    public void it_should_give_each_named_token_its_own_quarter_plus_the_shared_one_and_every_thompson()
+    public void it_should_give_each_named_token_its_own_quarter_plus_the_shared_one_and_the_example_clients()
     {
-        Assert.Equal([1, 4, 5], ClientsOf("copilot"));
-        Assert.Equal([2, 4, 5], ClientsOf("claude"));
-        Assert.Equal([3, 4, 5], ClientsOf("inspector"));
+        Assert.Equal([1, 4, 53], ClientsOf("copilot"));
+        Assert.Equal([2, 4, 53], ClientsOf("claude"));
+        Assert.Equal([3, 4, 53], ClientsOf("inspector"));
     }
 }

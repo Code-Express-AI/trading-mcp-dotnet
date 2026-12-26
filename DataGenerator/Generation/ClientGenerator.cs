@@ -20,18 +20,29 @@ internal static class ClientGenerator
         var lastName = faker.Name.LastName();
 
         // Only the planted client may have a planted name, so a search for "John Smith" finds one client.
-        while (SeedData.IsExampleClientName(firstName, lastName))
+        while (ExampleClients.IsName(firstName, lastName))
         {
             (firstName, lastName) = (faker.Name.FirstName(), faker.Name.LastName());
         }
+
+        // The only Thompsons are the example clients, so a search for "Thompson" always finds the same people.
+        if (lastName == ExampleClients.ThompsonLastName)
+        {
+            lastName = "Tompkins";
+        }
+
         var country = faker.PickRandom<string>(SeedData.Countries);
+        var riskProfile = faker.PickRandom<string>(SeedData.RiskProfiles);
+        // Clients joined between a month and about four years before the data starts.
+        var joinedDaysBeforeData = faker.Random.Int(30, 1500);
 
         // Replaced after Bogus has picked its values, so every other client stays the same.
-        if (SeedData.ExampleClients.TryGetValue(id, out var example))
+        if (ExampleClients.ById.TryGetValue(id, out var example))
         {
-            (firstName, lastName) = (example.FirstName, example.LastName);
-            country = example.Country ?? country;
+            (firstName, lastName, country, riskProfile, joinedDaysBeforeData) =
+                (example.FirstName, example.LastName, example.Country, example.RiskProfile, example.JoinedDaysBeforeData);
         }
+
         var emailName = Regex.Replace($"{firstName}.{lastName}".ToLowerInvariant(), "[^a-z.]", "");
 
         return new Client(
@@ -39,8 +50,7 @@ internal static class ClientGenerator
             FullName: $"{firstName} {lastName}",
             Email: $"{emailName}@example.com",
             Country: country,
-            RiskProfile: faker.PickRandom<string>(SeedData.RiskProfiles),
-            // Clients joined between a month and about four years before the data starts.
-            CreatedOn: firstTradingDay.AddDays(-faker.Random.Int(30, 1500)));
+            RiskProfile: riskProfile,
+            CreatedOn: firstTradingDay.AddDays(-joinedDaysBeforeData));
     }
 }

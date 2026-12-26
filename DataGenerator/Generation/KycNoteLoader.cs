@@ -4,7 +4,7 @@ using TradingDataGenerator.Models;
 namespace TradingDataGenerator.Generation;
 
 // The KYC notes are written by hand, not generated: random text would give meaningless embeddings. They live in
-// Data/Kyc/kyc-notes.json, so they're the same for every seed. Each names its client, one SeedData guarantees (such as
+// Data/Kyc/kyc-notes.json, so they're the same for every seed. Each names its client, one ExampleClients guarantees (such as
 // Giovanny Thompson or John Smith), and is dated a number of days before the end of the data. With fewer clients than the
 // default, a named client may not exist; its notes are left out.
 internal static class KycNoteLoader

@@ -88,5 +88,11 @@
     "daysBeforeEnd": 80,
     "author": "Dana Whitfield, Compliance",
     "note": "Annual KYC review. Lives at a research station in Antarctica. Source of funds: salary as a glaciologist and a pension from a previous employer. No concerns."
+  },
+  {
+    "client": "Tessie Thompson",
+    "daysBeforeEnd": 150,
+    "author": "Priya Natarajan, Compliance",
+    "note": "Annual KYC review. Passport P4471902 checked, expires 2031. DOB 1968-04-17. Contact +1 202-555-0147, tessie.thompson@example.com. Source of funds: salary and savings. No concerns."
   }
 ]

@@ -18,7 +18,7 @@ public class When_Planted_Losses_Are_Generated
     public void it_should_make_one_share_in_each_currency_fall_every_day_of_the_last_week(int seed)
     {
         var data = SyntheticData.Generate(OptionsFor(seed));
-        var crashing = PlantedLosses.CrashingInstruments(data.Instruments);
+        var crashing = data.Instruments.Where(instrument => PlantedLosses.FallingTickers.Contains(instrument.Ticker)).Select(instrument => instrument.Id).ToHashSet();
 
         Assert.Equal(data.Instruments.Select(instrument => instrument.Currency).Distinct().Count(), crashing.Count);
         Assert.All(crashing, instrumentId =>
@@ -36,7 +36,7 @@ public class When_Planted_Losses_Are_Generated
     public void it_should_have_every_thompson_account_buy_a_falling_share_before_the_fall(int seed)
     {
         var data = SyntheticData.Generate(OptionsFor(seed));
-        var crashing = PlantedLosses.CrashingInstruments(data.Instruments);
+        var crashing = data.Instruments.Where(instrument => PlantedLosses.FallingTickers.Contains(instrument.Ticker)).Select(instrument => instrument.Id).ToHashSet();
         var crashStarts = data.InstrumentPrices.Select(price => price.PriceDate).Distinct().Order().TakeLast(PlantedLosses.CrashDays).First();
         var thompsonAccounts = data.Accounts.Where(account => account.ClientId is 34 or 53).ToList();
 
