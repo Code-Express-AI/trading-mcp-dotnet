@@ -123,7 +123,7 @@ The usual cause is a server that stops at startup. If a setting is empty or wron
 
 So fix the settings before the quota resets:
 
-1. Check the length of `MCP_TOKEN` in your terminal, as in the [Azure guide, section 6, step 2](110-azure-deployment.md#6-configure-the-web-app-and-test-it). If it's 0, make a new token (step 1).
+1. Check the length of `MCP_TOKEN` in your terminal, as in the [Azure guide, section 5, step 2](110-azure-deployment.md#5-configure-the-web-app). If it's 0, make a new token (step 1).
 2. Run steps 3 and 5 of that section again.
 3. After the reset, watch the log while the app starts. The server's startup error names anything still wrong:
 

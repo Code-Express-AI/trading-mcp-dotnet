@@ -17,8 +17,8 @@ Everything fits Azure's free tiers: the [Azure SQL Database free offer](https://
 - [2. Create the tables and load the data](#2-create-the-tables-and-load-the-data)
 - [3. Create the web app](#3-create-the-web-app)
 - [4. Let the web app reach the database](#4-let-the-web-app-reach-the-database)
-- [5. Publish and deploy the server](#5-publish-and-deploy-the-server)
-- [6. Configure the web app and test it](#6-configure-the-web-app-and-test-it)
+- [5. Configure the web app](#5-configure-the-web-app)
+- [6. Deploy the server and test it](#6-deploy-the-server-and-test-it)
 - [7. Switch to Entra ID sign-in](#7-switch-to-entra-id-sign-in)
 - [The first call after a quiet spell](#the-first-call-after-a-quiet-spell)
 - [Optional: auditing and ledger digests](#optional-auditing-and-ledger-digests)
@@ -193,10 +193,10 @@ Now we run the same SQL scripts as the Docker setup, from your own machine. The 
 4. Run the scripts. `02_security.sql` reads `MCP_READER_PASSWORD` and stops if it isn't set. Keep the quotes round the file list: PowerShell splits it at the commas otherwise.
 
    ```sh
-   sqlcmd -S tcp:<sql-server>.database.windows.net,1433 -d TradingDemo -U tradingadmin -b -i "sql/01_schema.sql,sql/02_security.sql,sql/03_procedures.sql,sql/04_added_tables.sql,sql/05_soc.sql"
+   sqlcmd -S tcp:<sql-server>.database.windows.net,1433 -d TradingDemo -U tradingadmin -b -v SOC_READER_PASSWORD="" -i "sql/01_schema.sql,sql/02_security.sql,sql/03_procedures.sql,sql/04_added_tables.sql,sql/05_soc.sql"
    ```
 
-   The messages about `SOC_READER_PASSWORD` are expected. It's for the local monitoring dashboard, which we don't deploy, so `05_soc.sql` skips that user.
+   You should see one message, that the `soc_reader` user was not created. That's expected: it's for the local monitoring dashboard, which we don't deploy, so we leave its password empty.
 
    If it stops with "MCP_READER_PASSWORD is not set", `01_schema.sql` has already run. Set the variable (step 3), then run the command again without `sql/01_schema.sql,`.
 
@@ -224,7 +224,7 @@ Now we run the same SQL scripts as the Docker setup, from your own machine. The 
    dotnet run --project DataGenerator -- --reset --all
    ```
 
-   `--all` also embeds the KYC notes, so they can be searched by meaning. The first time, it downloads the embedding model (about 90 MB) into `.cache`; section 5 deploys that folder with the server. Loading takes a few minutes over the internet. It prints the row counts, then `Done. … KYC notes can now be searched by meaning.`
+   `--all` also embeds the KYC notes, so they can be searched by meaning. The first time, it downloads the embedding model (about 90 MB) into `.cache`; section 6 deploys that folder with the server. Loading takes a few minutes over the internet. It prints the row counts, then `Done. … KYC notes can now be searched by meaning.`
 
 Never add `TrustServerCertificate=True` to an Azure SQL connection string. Azure has a proper certificate, so leave certificate checking on.
 
@@ -243,6 +243,9 @@ The web app is where the MCP server runs.
    - **Runtime stack**: **.NET 11 (STS)**.
    - **Operating System**: **Linux**.
    - **Region**: the same region as the database if you can. On a new account, that region may have no quota: see [Azure troubleshooting](azure-troubleshooting.md#creating-the-web-app-fails-with-operation-cannot-be-completed-without-additional-quota). The web app and the database can be in different regions; ours ended up in Sweden Central with the database in France Central.
+
+   ![Basics tab: .NET 11 (STS) on Linux, in Sweden Central](images/azure/app-01b-runtime.png)
+
 3. **Linux Plan**: click **Create new**, enter `asp-trading-demo` and click **OK**.
 
    ![New App Service Plan name box](images/azure/app-02-new-plan.png)
@@ -251,12 +254,12 @@ The web app is where the MCP server runs.
 
    ![Pricing plan set to Free F1](images/azure/app-03-pricing-f1.png)
 
-5. **Zone redundancy**: leave it **Disabled**. The Basics tab now looks like this:
+5. **Zone redundancy**: leave it **Disabled**. The region and the plans now look like this:
 
-   ![Basics tab filled in, with the Free F1 plan](images/azure/app-04-basics.png)
+   ![Basics tab: the region, the new Linux plan and Free F1](images/azure/app-04-basics.png)
 
 6. Click **Next : Database**. Leave it as it is: we already have a database.
-7. Click **Next : Deployment**. **Continuous deployment**: **Disable**. Turning it on writes a GitHub Actions workflow into your fork and deploys on every push. For a demo, one deploy from the command line (section 5) is simpler. For production, see [Before you go to production](before-production.md).
+7. Click **Next : Deployment**. **Continuous deployment**: **Disable**. Turning it on writes a GitHub Actions workflow into your fork and deploys on every push. For a demo, one deploy from the command line (section 6) is simpler. For production, see [Before you go to production](before-production.md).
 
    ![Deployment tab: continuous deployment disabled](images/azure/app-05-deployment.png)
 
@@ -351,6 +354,8 @@ A **managed identity** is an account in Entra ID that belongs to the web app. Az
    sqlcmd -S tcp:<sql-server>.database.windows.net,1433 -d TradingDemo --authentication-method ActiveDirectoryDefault -b -i sql/06_azure.sql
    ```
 
+   No output means it worked. If you get error **40613** ("not currently available"), the database went to sleep while you set up the web app: wait a minute and run it again.
+
    [`06_azure.sql`](../sql/06_azure.sql) gives the web app the same rights as `mcp_reader`: it can run the `mcp` procedures, one by one, and can't touch a table.
 
 4. Check that the user is there:
@@ -361,7 +366,80 @@ A **managed identity** is an account in Entra ID that belongs to the web app. Az
 
    You should see your web app's name, with the type `EXTERNAL_USER`.
 
-## 5. Publish and deploy the server
+## 5. Configure the web app
+
+The settings go in before the server, so it starts properly the first time. We begin with a bearer token, as on your own machine. That proves the app, the firewall and the managed identity work before Entra comes in.
+
+On Azure the server reads its settings from the web app's **app settings**, not from `.env` or user-secrets: it runs in Production, where it ignores both. App Service passes each app setting to the server as an environment variable, and .NET reads a double underscore as the `:` in a setting's name, so `ConnectionStrings__Trading` becomes `ConnectionStrings:Trading`. Changing a setting later restarts the app.
+
+App Service encrypts app settings at rest, but anyone with enough access to the web app in Azure can read them. The connection string has no password in it, so the token is the only secret there, and the Entra guide removes it. If you keep any secret in production, put it in **Azure Key Vault**: see [Before you go to production](before-production.md).
+
+1. Make a token for testing.
+
+   Windows (PowerShell):
+
+   ```powershell
+   $env:MCP_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+   ```
+
+   macOS / Linux:
+
+   ```sh
+   export MCP_TOKEN=$(openssl rand -hex 32)
+   ```
+
+2. Check that it's set in this terminal. This shows its length, not its value:
+
+   Windows (PowerShell):
+
+   ```powershell
+   $env:MCP_TOKEN.Length
+   ```
+
+   macOS / Linux:
+
+   ```sh
+   echo ${#MCP_TOKEN}
+   ```
+
+   It should be 64. If it's 0, run step 1 again before step 3. With an empty token the server stops at startup, App Service restarts it again and again, and on the free plan that soon uses up the day's CPU quota (see [Azure troubleshooting](azure-troubleshooting.md#the-web-app-says-403-site-disabled-or-this-web-app-is-stopped)).
+
+3. Set the app settings. `--output none` matters: without it, `az` prints every setting, token included. Replace `<sql-server>`, `<app-host>` and the other names:
+
+   Windows (PowerShell):
+
+   ```powershell
+   az webapp config appsettings set --resource-group <resource-group> --name <web-app> --output none --settings "ConnectionStrings__Trading=Server=tcp:<sql-server>.database.windows.net,1433;Database=TradingDemo;Authentication=Active Directory Managed Identity;Encrypt=True;Connect Timeout=60" "Mcp__Tokens__local__Token=$env:MCP_TOKEN" "Mcp__Tokens__local__Role=Compliance" "AllowedHosts=<app-host>"
+   ```
+
+   macOS / Linux:
+
+   ```sh
+   az webapp config appsettings set --resource-group <resource-group> --name <web-app> --output none --settings "ConnectionStrings__Trading=Server=tcp:<sql-server>.database.windows.net,1433;Database=TradingDemo;Authentication=Active Directory Managed Identity;Encrypt=True;Connect Timeout=60" "Mcp__Tokens__local__Token=$MCP_TOKEN" "Mcp__Tokens__local__Role=Compliance" "AllowedHosts=<app-host>"
+   ```
+
+   Look at the connection string: `Authentication=Active Directory Managed Identity`, and no user name or password. There's nothing in it to steal.
+
+   Every token needs a role, `Trader` or `Compliance`. With `Compliance`, this one sees every tool and every client.
+
+   `AllowedHosts` is the Default domain from section 3, without `https://`. A request for any other host name gets a 400 response.
+
+4. Turn on **HTTPS only** and require TLS 1.2. Without HTTPS only, a client that connects with `http://` sends its token unencrypted, and a redirect doesn't help: the token has already been sent.
+
+   ```sh
+   az webapp update --resource-group <resource-group> --name <web-app> --https-only true --output none
+   az webapp config set --resource-group <resource-group> --name <web-app> --min-tls-version 1.2 --output none
+   ```
+
+5. Check the settings. This shows each one's name and length, not its value:
+
+   ```sh
+   az webapp config appsettings list --resource-group <resource-group> --name <web-app> --query "[].{name:name, length:length(value)}" -o table
+   ```
+
+   You should see `ConnectionStrings__Trading`, `Mcp__Tokens__local__Token` with a length of 64, `Mcp__Tokens__local__Role` and `AllowedHosts`. A length of 0 for the token means the variable was empty when you ran step 3: repeat steps 1 to 3.
+
+## 6. Deploy the server and test it
 
 1. Build the server for release. App Service runs Linux, so `--runtime linux-x64` leaves out the files for other systems:
 
@@ -411,84 +489,11 @@ A **managed identity** is an account in Entra ID that belongs to the web app. Az
    az webapp deploy --resource-group <resource-group> --name <web-app> --src-path publish.zip --type zip
    ```
 
-   The server needs its settings (section 6) before it can start, so for now you may see "Starting the site..." repeat. That's expected: the files are deployed. Press Ctrl+C if it keeps going. Go straight on to section 6: until its settings are in, the app keeps restarting, and each restart uses some of the free plan's daily CPU quota.
+   When the new version has started, the output ends with `"status": "RuntimeSuccessful"`.
 
-To deploy a new version later, delete the `publish` folder and `publish.zip`, so no stale files get into the zip, then run steps 1, 2, 3 and 5 again. If you've added a tool, first run `03_procedures.sql` and `04_added_tables.sql` again as in section 2, and `06_azure.sql` as in section 4: they're safe to run again. The output ends with `"status": "RuntimeSuccessful"` when the new version has started.
+   Azure's free servers are built for comfort, not for speed. Ours was still printing `Starting the site...` after five minutes, so we got bored and checked the health endpoint, `https://<app-host>/health`, in a browser. It showed `{"status":"ok"}`: the server was already up. If yours is too, press Ctrl+C and carry on. That only stops the waiting, not the deployment. If it doesn't answer, look at the log, as in step 6.
 
-## 6. Configure the web app and test it
-
-First we run the server with a bearer token, as on your own machine. That proves the app, the firewall and the managed identity work before Entra comes in.
-
-On Azure the server reads its settings from the web app's **app settings**, not from `.env` or user-secrets: it runs in Production, where it ignores both. App Service passes each app setting to the server as an environment variable, and .NET reads a double underscore as the `:` in a setting's name, so `ConnectionStrings__Trading` becomes `ConnectionStrings:Trading`. Changing a setting restarts the app.
-
-App Service encrypts app settings at rest, but anyone with enough access to the web app in Azure can read them. The connection string has no password in it, so the token is the only secret there, and the Entra guide removes it. If you keep any secret in production, put it in **Azure Key Vault**: see [Before you go to production](before-production.md).
-
-1. Make a token for testing.
-
-   Windows (PowerShell):
-
-   ```powershell
-   $env:MCP_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
-   ```
-
-   macOS / Linux:
-
-   ```sh
-   export MCP_TOKEN=$(openssl rand -hex 32)
-   ```
-
-2. Check that it's set in this terminal. This shows its length, not its value:
-
-   Windows (PowerShell):
-
-   ```powershell
-   $env:MCP_TOKEN.Length
-   ```
-
-   macOS / Linux:
-
-   ```sh
-   echo ${#MCP_TOKEN}
-   ```
-
-   It should be 64. If it's 0, run step 1 again before step 3. The server stops at startup if the token is empty, App Service restarts it again and again, and on the free plan that soon uses up the day's CPU quota (see [Azure troubleshooting](azure-troubleshooting.md#the-web-app-says-403-site-disabled-or-this-web-app-is-stopped)).
-
-3. Set the app settings. `--output none` matters: without it, `az` prints every setting, token included. Replace `<sql-server>`, `<app-host>` and the other names:
-
-   Windows (PowerShell):
-
-   ```powershell
-   az webapp config appsettings set --resource-group <resource-group> --name <web-app> --output none --settings "ConnectionStrings__Trading=Server=tcp:<sql-server>.database.windows.net,1433;Database=TradingDemo;Authentication=Active Directory Managed Identity;Encrypt=True;Connect Timeout=60" "Mcp__Tokens__local__Token=$env:MCP_TOKEN" "Mcp__Tokens__local__Role=Compliance" "AllowedHosts=<app-host>"
-   ```
-
-   macOS / Linux:
-
-   ```sh
-   az webapp config appsettings set --resource-group <resource-group> --name <web-app> --output none --settings "ConnectionStrings__Trading=Server=tcp:<sql-server>.database.windows.net,1433;Database=TradingDemo;Authentication=Active Directory Managed Identity;Encrypt=True;Connect Timeout=60" "Mcp__Tokens__local__Token=$MCP_TOKEN" "Mcp__Tokens__local__Role=Compliance" "AllowedHosts=<app-host>"
-   ```
-
-   Look at the connection string: `Authentication=Active Directory Managed Identity`, and no user name or password. There's nothing in it to steal.
-
-   Every token needs a role, `Trader` or `Compliance`. With `Compliance`, this one sees every tool and every client.
-
-   `AllowedHosts` is the Default domain from section 3, without `https://`. A request for any other host name gets a 400 response.
-
-4. Turn on **HTTPS only** and require TLS 1.2. Without HTTPS only, a client that connects with `http://` sends its token unencrypted, and a redirect doesn't help: the token has already been sent.
-
-   ```sh
-   az webapp update --resource-group <resource-group> --name <web-app> --https-only true --output none
-   az webapp config set --resource-group <resource-group> --name <web-app> --min-tls-version 1.2 --output none
-   ```
-
-5. Check the settings. This shows each one's name and length, not its value:
-
-   ```sh
-   az webapp config appsettings list --resource-group <resource-group> --name <web-app> --query "[].{name:name, length:length(value)}" -o table
-   ```
-
-   You should see `ConnectionStrings__Trading`, `Mcp__Tokens__local__Token` with a length of 64, `Mcp__Tokens__local__Role` and `AllowedHosts`. A length of 0 for the token means the variable was empty when you ran step 3: repeat steps 1 to 3.
-
-6. Test it. The app restarts after a settings change, and the free plan and the serverless database both wake slowly, so the first request can take a minute.
+6. Test it. The free plan and the serverless database both wake slowly, so the first request can take a minute.
 
    Windows (PowerShell), with `curl.exe` rather than `curl` (in Windows PowerShell, `curl` runs a different command):
 
@@ -540,6 +545,10 @@ App Service encrypts app settings at rest, but anyone with enough access to the 
    ```
 
    It should say `Login failed for user 'mcp_reader'`. Then run step 6 again: the tools still work.
+
+### Deploy a new version later
+
+Delete the `publish` folder and `publish.zip`, so no stale files get into the zip, then run steps 1, 2, 3 and 5 again. If you've added a tool, first run `03_procedures.sql` and `04_added_tables.sql` again as in section 2, and `06_azure.sql` as in section 4: they're safe to run again.
 
 ### Try the web's own checks
 
