@@ -26,6 +26,10 @@ public static class EntraAuthExtensions
         var clientId = Required(config, "Entra:ClientId");        // the API app registration's Application (client) ID
         var scope = config["Entra:RequiredScope"] ?? "mcp.read";   // delegated permission, for signed-in users
 
+        // The API's name in Entra. A client asks for a token with both the server's address and this scope,
+        // and Entra refuses if they don't match, so on Azure this is the server's own address (https://<app-host>/mcp).
+        var applicationIdUri = config["Entra:ApplicationIdUri"] is { Length: > 0 } uri ? uri : $"api://{clientId}";
+
         // The v2.0 authority publishes the signing keys and the expected issuer.
         var authority = $"https://login.microsoftonline.com/{tenantId}/v2.0";
 
@@ -46,7 +50,7 @@ public static class EntraAuthExtensions
                     ValidateAudience = true,          // the token must have been issued FOR this API
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    ValidAudiences = [clientId, $"api://{clientId}"],
+                    ValidAudiences = [clientId, applicationIdUri],
                     NameClaimType = "preferred_username",
                     RoleClaimType = "roles",
                     ClockSkew = TimeSpan.FromMinutes(1)
@@ -57,7 +61,7 @@ public static class EntraAuthExtensions
                 options.ResourceMetadata = new()
                 {
                     AuthorizationServers = { authority },
-                    ScopesSupported = [$"api://{clientId}/{scope}"],
+                    ScopesSupported = [$"{applicationIdUri}/{scope}"],
                 };
             });
 

@@ -2,6 +2,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using ModelContextProtocol.AspNetCore.Authentication;
 using TradingMcp;
 using TradingMcp.Auth;
 
@@ -9,9 +11,14 @@ namespace XTests.McpServer;
 
 public class When_Entra_Authentication_Is_Registered
 {
-    private static IConfiguration CreateConfiguration(string? tenantId = "tenant-id", string? clientId = "client-id") =>
+    private static IConfiguration CreateConfiguration(string? tenantId = "tenant-id", string? clientId = "client-id", string? applicationIdUri = null) =>
         new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Entra:TenantId"] = tenantId, ["Entra:ClientId"] = clientId })
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Entra:TenantId"] = tenantId,
+                ["Entra:ClientId"] = clientId,
+                ["Entra:ApplicationIdUri"] = applicationIdUri
+            })
             .Build();
 
     private static IAuthorizationService CreateAuthorizationService() =>
@@ -35,6 +42,20 @@ public class When_Entra_Authentication_Is_Registered
         var exception = Assert.Throws<ServerConfigurationException>(() => new ServiceCollection().AddEntraAuth(configuration));
 
         Assert.Equal($"{missingKey} must be set when Auth:Mode is 'Entra'.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(null, "api://client-id/mcp.read")]
+    [InlineData("", "api://client-id/mcp.read")]
+    [InlineData("https://trading.example.com/mcp", "https://trading.example.com/mcp/mcp.read")]
+    public void it_should_advertise_the_scope_under_the_application_id_uri(string? applicationIdUri, string expectedScope)
+    {
+        var options = new ServiceCollection().AddLogging()
+            .AddEntraAuth(CreateConfiguration(applicationIdUri: applicationIdUri)).BuildServiceProvider()
+            .GetRequiredService<IOptionsMonitor<McpAuthenticationOptions>>()
+            .Get(McpAuthenticationDefaults.AuthenticationScheme);
+
+        Assert.Equal([expectedScope], options.ResourceMetadata!.ScopesSupported);
     }
 
     [Fact]
