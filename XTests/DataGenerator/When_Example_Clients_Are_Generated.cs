@@ -3,7 +3,7 @@ using TradingDataGenerator.Generation;
 
 namespace XTests.DataGenerator;
 
-// The docs and videos search for "Thompson", John Smith holds a planted KYC note, and four planted clients live in
+// The docs and videos search for "Thompson", John Smith gets a poisoned KYC note in the prompt-injection demo, and four planted clients live in
 // Antarctica. Whatever the seed, or the version of Bogus that picks the other names, they must exist, and everything
 // about them must be the same whatever the seed and whatever day the data is loaded, so answers match the video.
 public class When_Example_Clients_Are_Generated

@@ -19,7 +19,7 @@ internal sealed record ExampleTrade(int DaysBeforeEnd, string Side, decimal Quan
 //
 // - The Thompsons lose big last week: every Thompson account buys about 250,000 of a falling company (PlantedLosses)
 //   just before it falls. No other client is called Thompson (ClientGenerator).
-// - John Smith holds a planted KYC note for the prompt-injection tests.
+// - John Smith gets a poisoned KYC note in docs/080-defense-in-depth.md. It isn't loaded with the rest of the data.
 // - Four clients live in Antarctica, where no one does, for a compliance check. Nils Penguin has seven inheritances in
 //   a year (Data/Kyc/kyc-notes.json).
 internal static class ExampleClients
