@@ -6,6 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>TradingMcp</RootNamespace>
     <UserSecretsId>trading-mcp-server</UserSecretsId>
+    <!-- Azure App Service runs Linux. Listed here so publishing for it (-r linux-x64) doesn't change packages.lock.json. -->
+    <RuntimeIdentifiers>linux-x64</RuntimeIdentifiers>
     <!-- packages.lock.json records every package, indirect ones too, so Dependabot can raise alerts for them. On CI
          (GitHub sets CI=true), restore fails if the packages don't match the lock file. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
@@ -20,6 +22,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
     <PackageReference Include="Dapper" Version="2.1.100" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <!-- Lets SqlClient sign in to Azure SQL with a managed identity (Authentication=Active Directory Managed Identity). -->
+    <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="8.0.0" />
     <!-- Microsoft.Data.SqlClient 8.0.0 pulls in Microsoft.Bcl.Cryptography 10.0.15, which has a known vulnerability. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
