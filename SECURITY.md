@@ -36,9 +36,9 @@ gh run view <run-id> --log-failed  # the failed step's output
 ## Example: a vulnerable package, December 2026
 
 1. **10 Dec 2026, 15:34 UTC.** A commit that only changed the README started the build. Every test passed, but the last step, **Check for vulnerable packages**, failed, and GitHub sent an email.
-2. **What it found.** `Microsoft.Bcl.Cryptography` 10.0.15, severity High: [CVE-2026-128145](https://github.com/advisories/GHSA-jhxf-6qff-p2jg), a .NET denial-of-service vulnerability published that day. No project referenced the package directly. Other packages pulled it into `DataGenerator` and `McpServer`.
+2. **What it found.** `Microsoft.Bcl.Cryptography` 10.0.15, severity High: [CVE-2026-128145](https://github.com/advisories/GHSA-jhxf-6qff-p2jg), a .NET denial-of-service vulnerability. Microsoft published it on 8 December, and it reached GitHub's advisory list on the 10th, the day of the build. No project referenced the package directly. Other packages pulled it into `DataGenerator` and `McpServer`.
 3. **15:48 UTC, the fix.** Commit `9b01a91` pinned the package to the fixed version, 10.0.16, with one line in each project file. The build went green.
 
-The README change had nothing to do with it: the advisory had just been published, and the next build was the first to see it. A check that only ran when packages changed would have missed it.
+The README change had nothing to do with it: the advisory had just reached GitHub's list, and the next build was the first to see it. A check that only ran when packages changed would have missed it.
 
 Dependabot raised no alert that day: without lock files, it only saw the packages the project files name, not the ones they pull in. Each project now has a lock file, `packages.lock.json`, which lists every package.
