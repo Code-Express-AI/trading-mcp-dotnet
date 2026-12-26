@@ -446,9 +446,9 @@ Entra doesn't offer Dynamic Client Registration (DCR), so a client that insists 
 | **Output** says "400 status" and "This server needs MCP protocol 2026-07-28" | The server was started from **MCP: List Servers**, which uses an older protocol. Ask in Copilot Chat instead (section 9). |
 | VS Code never asks you to sign in, and **Output** says the server "requires authentication" or the connection timed out | trading-azure isn't allowed to use your Microsoft account. See [VS Code doesn't offer to sign in](#vs-code-doesnt-offer-to-sign-in). |
 | Tools work, but find no accounts, or report "Unknown accountKey" | You're a trader, and your object ID has no rows in `trading.CallerClient` (section 7). |
-| 403, "Your account has no role" | You have no role on Trading MCP Server. Assign one (section 5), then sign in again: the role is in the token, so it only applies from the next one. For service clients, check admin consent was granted. |
-| 403, "Your account has more than one role" | You have both roles. Remove one under **Users and groups**, then sign in again. |
-| `search_kyc_notes` is missing | It's compliance-only, and you're a trader. |
+| 403, "Your account has no role" | You have no role on Trading MCP Server. Assign one (section 5), then [get a new token](#a-new-role-doesnt-apply-yet). For service clients, check admin consent was granted. |
+| 403, "Your account has more than one role" | You have both roles. Copilot may only say that trading-azure "requires authentication": the full message is in VS Code's **Output** panel, under **MCP: trading-azure**. Remove one under **Users and groups**, then [get a new token](#a-new-role-doesnt-apply-yet). |
+| `search_kyc_notes` is missing | It's compliance-only, and you're a trader. If you've just been given Compliance, [get a new token](#a-new-role-doesnt-apply-yet). |
 | Works with a token from the command line, but not in a client | The client can't complete OAuth discovery or registration. See "What works today". |
 
 ### VS Code doesn't offer to sign in
@@ -464,6 +464,15 @@ VS Code remembers which MCP servers may use your Microsoft account. If the **All
    ![Manage Trusted MCP Servers with trading-azure ticked](images/azure/vscode-08-trusted-servers.png)
 
 3. Ask your question again in a new Copilot chat.
+
+### A new role doesn't apply yet
+
+Your role is in the token, so a change only applies from your next one. An open Copilot chat keeps its old token and its old list of tools, even after you sign out.
+
+1. Click the **Accounts** icon (bottom left), then your Microsoft account, then **Sign Out**.
+2. Open a **new** Copilot chat and ask your question. Click **Authenticate** and sign in.
+
+If the old role still applies, Entra may not have caught up with the change: wait a few minutes and do both steps again.
 
 ## Production notes
 
