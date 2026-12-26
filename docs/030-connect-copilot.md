@@ -56,7 +56,7 @@ Copilot can read the repository, so if you just ask what tools there are, it may
 Now ask a real question, one that needs several tools:
 
 ```text
-How much did Giovanny Thompson lose last week on the three biggest losers?
+Which of Giovanny Thompson's shares fell the most last week, and how much did he lose in each account?
 ```
 
 Copilot may ask you to approve each tool call before it runs. That's VS Code's own safeguard, and a good one to leave on.
