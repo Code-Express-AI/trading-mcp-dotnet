@@ -10,11 +10,11 @@
 
   <ItemGroup>
     <!-- Baseline versions; run `dotnet add package <name>` to pick up the latest. -->
-    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageReference Include="Dapper" Version="2.1.100" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
-    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>
